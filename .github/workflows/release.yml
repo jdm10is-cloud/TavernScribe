@@ -2,7 +2,8 @@ name: Release
 
 # Push a tag like v0.43 (matching "## Version: 0.43" in TavernScribe.toc) and this builds
 # TavernScribe-0.43-forever.zip plus release.json and publishes them as a GitHub Release.
-# WowUp picks the release up from there and updates the addon.
+# WowUp picks the release up from there and updates the addon. Then it uploads the same zip to
+# CurseForge, once the CF_API_TOKEN secret and CF_PROJECT_ID variable are set.
 on:
   push:
     tags:
@@ -29,3 +30,12 @@ jobs:
             "${{ steps.pkg.outputs.zip }}" dist/release.json \
             --title "TavernScribe ${{ steps.pkg.outputs.version }}" \
             --notes "TavernScribe ${{ steps.pkg.outputs.version }} for WoW Forever. Install with WowUp, or unzip into World of Warcraft\\_forever_\\Interface\\AddOns."
+
+      # The same zip to CurseForge (the CurseForge app updates the addon from there). Skipped, without failing,
+      # until the CF_API_TOKEN secret and the CF_PROJECT_ID variable are set (README: "CurseForge").
+      - name: Upload to CurseForge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+          CF_GAME_VERSION_ID: ${{ vars.CF_GAME_VERSION_ID }}
+        run: python3 tools/curseforge_upload.py "${{ steps.pkg.outputs.zip }}" "${{ steps.pkg.outputs.version }}"
