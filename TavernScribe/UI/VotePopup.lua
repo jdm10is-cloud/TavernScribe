@@ -48,6 +48,8 @@ local function buildPopup()
     if f.Inset then f.Inset:Hide() end
     if f.SetTitle then f:SetTitle("How shall they be remembered?") end
     tinsert(UISpecialFrames, "TavernScribeVoteFrame")
+    -- (0.43.1) closing the grid (Done, Escape or the close button) is voting or skipping: my part of the judgment is in
+    f:SetScript("OnHide", function(self) if self.run and self.run.judging then TS:JudgmentDone(self.run) end end)
     UI.Skin(f, "frame")
     f.intro = UI.Font(f, "GameFontHighlight", "", "LEFT")
     f.intro:SetPoint("TOPLEFT", GX + 8, -30)

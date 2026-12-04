@@ -570,7 +570,7 @@ local function refresh(p)
     if status then
         p.voteBtn:SetText(label)
         p.voteBtn:SetShown(status ~= "closed")
-        p.voteBar:SetText("|cffffd200The Company's Judgment|r  ·  " .. reviewed .. " of " .. #pugs .. " reviewed" .. (status == "closed" and "  ·  voting closed" or ""))
+        p.voteBar:SetText("|cffffd200The Company's Judgment|r  ·  " .. reviewed .. " of " .. #pugs .. " reviewed" .. (status == "closed" and "  ·  voting closed" or (status == "sealed" and "  ·  sealed (votes now are yours alone)" or "")))
         p.voteBar:ClearAllPoints()
         if status == "closed" then p.voteBar:SetPoint("TOPLEFT", p.right, "TOPLEFT", 16, -14) else p.voteBar:SetPoint("TOPLEFT", p.voteBtn, "BOTTOMLEFT", 2, -4) end
         p.voteBar:Show()

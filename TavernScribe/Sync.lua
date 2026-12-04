@@ -228,6 +228,11 @@ function TS:FinishRun(run)
         if self.MeterFinish then self:MeterFinish(run) end
         run.canon = true   -- (0.41) one living tale: votes enrich it (existing runs keep their two tellings)
         self.finishing[run.id] = nil
+        -- (0.43.1) the guild's sealed tale got here first: it is the record, and mine is never written
+        local had = self.db.runs[run.id]
+        if had and had.sealed then return end
+        -- (0.43.1) a guild run with other TavernScribe users: one tale for everyone, written at the seal
+        if self.JudgmentApplies and self:JudgmentApplies(run) then return self:BeginJudgment(run) end
         run.cards = self:ComputeAwards(run)
         local isNew = self:StoreRun(run)
         self.quietTellings = true
@@ -269,7 +274,8 @@ end
 ------------------------------------------------------------------------
 function TS:SendRunHello()
     if not IsInGroup() then return end
-    local t = { v = self.version, s = self:MySpec(), h = self.MySpecTrees and self:MySpecTrees() or nil }
+    -- j: (0.43.1) this TavernScribe can author the company's sealed tale
+    local t = { v = self.version, j = 1, s = self:MySpec(), h = self.MySpecTrees and self:MySpecTrees() or nil }
     if self.run then t.r = self.run.id; t.dn = self.run.dungeon end
     self:Send("HI", TS.Serialize(t), "GROUP")
 end
@@ -287,6 +293,7 @@ TS.handlers.HI = function(self, data, sender)
     if run and run.members[sender] then
         run.addonUsers = run.addonUsers or {}
         run.addonUsers[sender] = t.v or true
+        if t.j then run.judges = run.judges or {}; run.judges[sender] = true end
         if t.s and t.s ~= "" then run.members[sender].spec = t.s end
         if type(p.specTrees) == "string" then run.members[sender].specTrees = p.specTrees end
         if t.r and t.dn == run.dungeon then
@@ -345,7 +352,9 @@ end
 ------------------------------------------------------------------------
 local function wire(run)
     local copy = {}
-    for k, v in pairs(run) do if k ~= "story" and k ~= "tellings" and k ~= "tales" and k ~= "storyDiag" then copy[k] = v end end
+    -- (0.43.1) votes cast after the seal, readings and the wait for the seal never leave this computer
+    for k, v in pairs(run) do if k ~= "story" and k ~= "tellings" and k ~= "tales" and k ~= "storyDiag" and k ~= "lateVotes"
+        and k ~= "readings" and k ~= "judging" then copy[k] = v end end
     -- the First Telling and the Company's Account travel with the run; other tellings stay on this computer
     local T = run.tellings
     if T and (T.first or T.company) then
@@ -362,6 +371,7 @@ local function wire(run)
     end
     return TS.Serialize(copy)
 end
+TS.WireRun = wire
 function TS:ShareRun(run, channel, target)
     self:Send("RN", wire(run), channel, target)
 end
@@ -372,6 +382,9 @@ TS.handlers.RN = function(self, data, sender)
     if type(run) ~= "table" or not run.id or type(run.members) ~= "table" or run.kind ~= "guild" then return end
     if run.guildName ~= self:MyGuild() then return end
     local old = self.db.runs[run.id]
+    -- (0.43.1) a sealed tale, or one waiting for its seal, takes no unsealed copy (an older TavernScribe's)
+    if old and (old.sealed or old.judging) then return end
+    if run.sealed then return end
     -- the elected author's copy wins over ours
     if old and self:GuildAuthor(run) ~= run.author then return end
     self:StoreRun(run, true)
@@ -382,7 +395,8 @@ function TS:SendCatchUp()
     local ids = {}
     local cutoff = TS.now() - 30 * 86400
     for id, run in pairs(self.db.runs) do
-        if run.kind == "guild" and (run.stop or 0) > cutoff then ids[#ids + 1] = { id, run.stop } end
+        -- (0.43.1) a run still waiting for its seal is asked for again, so a seal sent while I was away reaches me
+        if run.kind == "guild" and (run.stop or 0) > cutoff and not (run.judging and not run.sealed) then ids[#ids + 1] = { id, run.stop } end
     end
     table.sort(ids, function(a, b) return a[2] > b[2] end)
     local list = {}
@@ -400,13 +414,19 @@ TS.handlers.HQ = function(self, data, sender)
     local cutoff = TS.now() - 30 * 86400
     local missing = {}
     for id, run in pairs(self.db.runs) do
-        if run.kind == "guild" and not have[id] and (run.stop or 0) > cutoff and run.guildName == self:MyGuild()
-            and self:GuildAuthor(run) == self.me then
+        -- (0.43.1) a sealed tale is re-sent by the one who sealed it; a run still waiting for its seal by no one
+        local mineToSend
+        if run.sealed then mineToSend = run.sealed.author == self.me
+        else mineToSend = not run.judging and self:GuildAuthor(run) == self.me end
+        if run.kind == "guild" and not have[id] and (run.stop or 0) > cutoff and run.guildName == self:MyGuild() and mineToSend then
             missing[#missing + 1] = run
         end
     end
     table.sort(missing, function(a, b) return (a.stop or 0) > (b.stop or 0) end)
     for i = 1, math.min(8, #missing) do
-        C_Timer.After(i * 2, function() TS:ShareRun(missing[i], "WHISPER", sender) end)
+        local run = missing[i]
+        C_Timer.After(i * 2, function()
+            if run.sealed then TS:Send("JS", wire(run), "WHISPER", sender) else TS:ShareRun(run, "WHISPER", sender) end
+        end)
     end
 end

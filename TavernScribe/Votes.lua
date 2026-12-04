@@ -169,6 +169,8 @@ function TS:VoteStatus(run)
     local reviewed = 0
     for _, name in ipairs(list) do if #self:MyPicks(run, name) > 0 then reviewed = reviewed + 1 end end
     if TS.now() - (run.stop or 0) > 86400 then return "closed", "Voting Closed", reviewed end
+    -- (0.43.1) sealed: votes now are mine alone (for my own retelling), never the guild's
+    if run.sealed then return "sealed", "My Own Votes", reviewed end
     if reviewed == 0 then return "none", "Cast Your Votes", reviewed end
     if reviewed < #list then return "some", "Continue Voting", reviewed end
     return "all", "Review Votes", reviewed
@@ -328,6 +330,8 @@ end
 
 -- My picks for a pug (a list, or "" to take my vote back)
 function TS:MyPicks(run, pug)
+    -- (0.43.1) after the seal, my private vote where I cast one
+    if run.sealed and self.LateOrSealedVote then return TS.ParsePicks(self:LateOrSealedVote(run, pug)) end
     return TS.ParsePicks(run.votes and run.votes[pug] and run.votes[pug][self.me])
 end
 
@@ -355,6 +359,8 @@ function TS:CastVote(runId, pug, vote)
     if not run then return end
     local picks = TS.ParsePicks(vote)
     vote = TS.JoinPicks(picks)
+    -- (0.43.1) after the seal a vote stays on this computer: never sent, never counted
+    if run.sealed then return self:CastLateVote(run, pug, vote) end
     run.votes = run.votes or {}
     run.votes[pug] = run.votes[pug] or {}
     run.votes[pug][self.me] = vote ~= "" and vote or nil
@@ -376,6 +382,8 @@ function TS:CastVote(runId, pug, vote)
             end
         end
     end
+    -- (0.43.1) every pug judged: my part in the company's judgment is done
+    if run.judging and not self:NeedsMyVote(run) then self:JudgmentDone(run) end
     self:Fire("TALES_CHANGED")
 end
 
@@ -483,6 +491,7 @@ TS.handlers.VO = function(self, data, sender)
         return
     end
     if not run.members[t.p] or not run.members[sender] then return end -- only people who were there
+    if run.sealed then return end -- (0.43.1) after the seal nobody's vote counts
     run.votes = run.votes or {}
     run.votes[t.p] = run.votes[t.p] or {}
     if run.votes[t.p][sender] == t.v then return end
@@ -498,7 +507,7 @@ function TS:ApplyPendingVotes(run)
     local keep = {}
     for _, v in ipairs(list) do
         if v.r == run.id then
-            if run.members[v.p] and run.members[v.from] then
+            if run.members[v.p] and run.members[v.from] and not run.sealed then
                 run.votes = run.votes or {}
                 run.votes[v.p] = run.votes[v.p] or {}
                 run.votes[v.p][v.from] = v.v
@@ -524,6 +533,7 @@ end
 function TS:NeedsMyVote(run)
     -- any run I was on, whether I went with my guild, alone among strangers, or without a guild
     if not run.members[self.me] then return false end
+    if run.sealed then return false end -- (0.43.1) the judgment is sealed
     if run.guildName and run.members[self.me].guild ~= run.guildName then return false end
     if TS.now() - (run.stop or 0) > 86400 then return false end
     for _, pug in ipairs(self:Pugs(run)) do

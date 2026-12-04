@@ -363,6 +363,9 @@ SlashCmdList.TAVERNSCRIBE = function(msg)
         -- (0.41) finishes the current tale, and a paused one too
         if TS.run then TS:EndRun("manual") end
         if TS.paused then TS:FinishPaused("manual") elseif not TS.run then TS.Print("No adventure in progress.") end
+    elseif msg == "pause" then
+        -- (0.43.1) pause the current tale by hand (carry it on later with /ts resume)
+        if TS.run then TS:PauseRun("manual") else TS.Print("No adventure in progress.") end
     elseif msg == "resume" then
         if TS.paused and not TS.run then TS:ResumeRun() else TS.Print("No paused adventure to resume.") end
     elseif msg == "status" then TS:PrintStatus()
@@ -447,7 +450,7 @@ SlashCmdList.TAVERNSCRIBE = function(msg)
         for name in pairs(TS.db.players or {}) do if name:lower() == want or TS.short(name):lower() == want or TS.first(name):lower() == want then found = name end end
         if found then TS:TestRecognition(found) else TS.Print("Nobody by that name in the Adventurers list.") end
     elseif msg == "help" then
-        TS.Print("/ts opens the window. /ts meters reports what combat info the game gives addons (do a few fights first). /ts talents checks how this client stores talents. /ts status shows the current run. /ts diag shows how the last tale was chosen. /ts recognize Name shows the notice for someone you remember. /ts errors lists errors with date and version (/ts errors session: since login; /ts errors clear: empty the history). /ts dispels lists removed effects not yet classified. /ts recon explains each run number against the meter (/ts recon detail for more). /ts end finishes the current tale now (and a paused one). /ts resume carries on a paused tale.")
+        TS.Print("/ts opens the window. /ts meters reports what combat info the game gives addons (do a few fights first). /ts talents checks how this client stores talents. /ts status shows the current run. /ts diag shows how the last tale was chosen. /ts recognize Name shows the notice for someone you remember. /ts errors lists errors with date and version (/ts errors session: since login; /ts errors clear: empty the history). /ts dispels lists removed effects not yet classified. /ts recon explains each run number against the meter (/ts recon detail for more). /ts end finishes the current tale now (and a paused one). /ts pause pauses it. /ts resume carries on a paused tale.")
     else
         TS:ToggleUI()
     end

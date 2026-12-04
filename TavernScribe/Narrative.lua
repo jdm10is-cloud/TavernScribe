@@ -531,7 +531,9 @@ local VOICE_SIGN = {
 }
 
 function Plan:chooseNarrator()
-    local mode = TS.db.settings.narrator or "auto"
+    -- (0.43.1) the company's sealed tale: never from anyone's settings
+    local shared = self.opts and self.opts.shared
+    local mode = shared and "auto" or (TS.db.settings.narrator or "auto")
     local cands, total = {}, 0
     local function add(key, w) if w > 0 then cands[#cands + 1] = { key = key, w = w }; total = total + w end end
     local innKey = self.faction == "Horde" and "gryshka" or "allison"
@@ -566,6 +568,8 @@ function Plan:chooseNarrator()
         if not self.narratorKey and (want == "gryshka" or want == "allison") then self.narratorKey = want end
     end
     local roll = self.narratorKey and 0 or self.r() * total
+    -- (0.43.1) a sealed tale's narrator is picked from the run id alone
+    if shared and not self.narratorKey then roll = (TS.hash((self.run.id or "") .. ":narrator") % 100000) / 100000 * total end
     if not self.narratorKey then
         for _, c in ipairs(cands) do
             roll = roll - c.w
@@ -2736,7 +2740,7 @@ end
 function TS:NarrativeStoryInScope(run, opts)
     opts = type(opts) == "table" and opts or {}
     local kind = opts.kind or "company"
-    local sig = "n7|" .. kind .. "|" .. (kind == "first" and "" or self:VoteSignature(run)) .. "|" .. (self.db.settings.narrator or "auto")
+    local sig = "n7|" .. kind .. "|" .. (kind == "first" and "" or self:VoteSignature(run)) .. "|" .. (opts.shared and "shared" or (self.db.settings.narrator or "auto"))
         .. "|" .. #(run.cards or {}) .. "|" .. tostring(opts.salt or "")
     -- (0.41) the canonical tale: the company's judgment enriches the first telling, from the same plan (the same
     -- seed, narrator and form; a serious verdict may still reshape it, as the voting rules say) and keeps its title
@@ -2901,6 +2905,13 @@ TS.MigrateTellings = migrate
 function TS:TellingList(run)
     local T = migrate(run)
     local list = {}
+    -- (0.43.1) the company's sealed tale always comes first; any other telling here is this player's own
+    if run.sealed then
+        if T.first then list[#list + 1] = { key = "first", tale = T.first, label = "The Tale" } end
+        for i, a in ipairs(T.alt or {}) do list[#list + 1] = { key = i, tale = a, label = "Your Own Telling" .. (a.fav and " (worth remembering)" or "") } end
+        return list
+    end
+    if run.judging then return list end
     if run.canon then
         if T.company then
             list[#list + 1] = { key = "company", tale = T.company, label = "The Tale" .. (T.company.kept and "" or " (judgment still coming in)") }
@@ -2919,6 +2930,18 @@ end
 function TS:Tellings(run)
     local T = migrate(run)
     T.alt = T.alt or {}
+    -- (0.43.1) a sealed tale is never rewritten here; one still being judged isn't written yet
+    if run.sealed then
+        if T.preview then return T.preview end
+        if type(T.show) == "number" and T.alt[T.show] then return T.alt[T.show] end
+        if T.first then return T.first end
+    elseif run.judging then
+        local mins = math.max(1, math.floor(((run.stop or TS.now()) + (TS.SEAL_AFTER or 900) - TS.now()) / 60 + 0.5))
+        return { title = "The Company's Judgment Is Still Coming In", pending = true, narrator = "", kind = "pending",
+            subtitle = tostring(run.dungeon or "?"),
+            paras = { "No tale is written until the company's votes are in. It is written once, for everyone, when the judgment is sealed: "
+                .. "when every TavernScribe user in the company has voted or skipped, or in about " .. mins .. (mins == 1 and " minute." or " minutes.") } }
+    end
     if not T.first then
         T.first = self:NarrativeStory(run, { kind = "first" })
         T.first.kept = true
@@ -2997,6 +3020,8 @@ TS.OnTaleLink = onLink
 -- Another Telling: written and shown as a preview; Commit to Parchment keeps it
 function TS:AnotherTelling(run, opts)
     if not run then return end
+    -- (0.43.1) not before the company's tale is sealed
+    if run.judging and not run.sealed then return nil, "The company's tale isn't sealed yet." end
     local T = migrate(run)
     self:Tellings(run)
     opts = opts or {}
@@ -3005,8 +3030,15 @@ function TS:AnotherTelling(run, opts)
     opts.salt = (opts.salt or "") .. "#" .. T.made
     opts.avoid = {}
     for _, e in ipairs(self:TellingList(run)) do if e.tale.focus and not opts.subject then opts.avoid[e.tale.focus] = true end end
-    local ok, tale = pcall(self.NarrativeStory, self, run, opts)
+    -- (0.43.1) on a sealed tale: the sealed verdicts, with my own late votes for my version only
+    local ok, tale
+    if run.sealed and self.WithMyLateVotes then
+        ok, tale = pcall(self.WithMyLateVotes, self, run, self.NarrativeStory, self, run, opts)
+    else
+        ok, tale = pcall(self.NarrativeStory, self, run, opts)
+    end
     if not ok or not tale then TS.CaptureError("another telling", tale); return nil, tale end
+    if run.sealed then tale.mine = true end
     T.preview = tale
     self:Fire("TALES_CHANGED")
     return tale

@@ -750,8 +750,8 @@ end
 -- two minutes) pauses its tale instead of ending it. Coming back resumes it automatically within 30 minutes when the
 -- evidence agrees: the same dungeon, and companions from before (two of them, or one with the damage meter still
 -- counting from where it left off). Mixed evidence, or a return after 30 minutes, asks: Resume Expedition, or Begin
--- Another Tale. A pause finishes on its own 30 minutes on if nobody from the expedition is still in my group
--- (the company has gone), otherwise after two hours, when another dungeon begins, or with /ts end.
+-- Another Tale. (0.43.1) From 30 minutes to two hours it always asks; a pause finishes after two hours, when another
+-- dungeon begins, from the "A Tale Yet Untold" popup, or with /ts end. Companions leaving never finishes it.
 -- Nothing is merged after the fact: existing saved tales are never joined together.
 ------------------------------------------------------------------------
 local PAUSE_AUTO, PAUSE_MAX, ALONE_WAIT = 1800, 7200, 90
@@ -775,8 +775,10 @@ function TS:PauseRun(reason, at)
     self.paused = run
     self.run = nil
     self.outsideSince = nil
-    TS.Print("The tale of " .. tostring(run.dungeon) .. " is paused; come back within 30 minutes to carry it on (/ts end tells it now).")
+    TS.Print("The tale of " .. tostring(run.dungeon) .. " is paused; come back within 30 minutes to carry it on, or within two hours and you'll be asked (/ts end tells it now).")
     self:WatchPaused()
+    -- (0.43.1) A Tale Yet Untold: how does it end? (asked, never in combat; /ts pause pauses without asking)
+    if reason ~= "manual" and self.AskTaleUntold then self:AskTaleUntold() end
 end
 
 function TS:WatchPaused()
@@ -786,13 +788,9 @@ function TS:WatchPaused()
         if not p then if self.pauseTicker then self.pauseTicker:Cancel() end; self.pauseTicker = nil; return end
         if self.resumeAsking or self.run then return end
         local elapsed = TS.now() - (p.pausedAt or 0)
+        -- (0.43.1) only time ends a pause: two hours. Companions leaving never ends it (the 0.41 "the company has
+        -- gone" finish after 30 minutes is gone)
         if elapsed > PAUSE_MAX then return self:FinishPaused("paused too long") end
-        -- past the automatic window with nobody from the expedition still in my group: the company has gone, so
-        -- the tale is told now rather than kept waiting (still grouped with them, it stays resumable for longer)
-        if elapsed > PAUSE_AUTO then
-            local e = self:ResumeEvidence(p)
-            if e.overlap == 0 then self:FinishPaused("the company has gone") end
-        end
     end)
 end
 
@@ -869,10 +867,9 @@ function TS:ConsiderResume()
         end
         self:AskResume(p, e); return true
     end
-    -- after the automatic window: only ask if it could still be the same expedition
-    if e.overlap >= 1 or e.meter then self:AskResume(p, e); return true end
-    self:FinishPaused("a new company")
-    return false
+    -- (0.43.1) from 30 minutes to two hours: always ask first (a different company is not a reason to end it)
+    self:AskResume(p, e)
+    return true
 end
 
 function TS:AskResume(p, e)

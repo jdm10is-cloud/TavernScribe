@@ -661,7 +661,8 @@ function TS:ComputeAwardsInScope(run)
         if (a.who == "group") ~= (b.who == "group") then return b.who == "group" end
         return order[a] < order[b]
     end)
-    local chance = math.max(2, tonumber(self.db.settings.shinyChance) or 50)
+    -- (0.43.1) a sealed tale's Shiny uses the fixed default chance, never a personal setting
+    local chance = self.sealingShiny or math.max(2, tonumber(self.db.settings.shinyChance) or 50)
     for _, c in ipairs(picked) do
         if TS.hash(run.id .. ":" .. c.c .. ":" .. c.who .. ":shiny") % chance == 0 then c.s = true end
     end
