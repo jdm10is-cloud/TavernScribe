@@ -9,6 +9,32 @@ you meet. A GuildWorks companion that also works on its own. See `TavernScribe/R
   and paste this repository's address.
 - **By hand:** download `TavernScribe-<version>-forever.zip` from Releases and unzip it into
   `World of Warcraft\_forever_\Interface\AddOns`.
+- **Its own updater (Windows):** install by hand once, then use the updater below. Use one way of updating, not
+  several (the updater, WowUp and the CurseForge app would each replace the folder).
+
+## The TavernScribe updater (Windows)
+Three files in the `TavernScribe` addon folder:
+- **Check for updates now.bat**: checks once. If a newer release is out, it downloads it, saves your current copy
+  as a backup and installs the new one.
+- **Turn on auto-update.bat**: from then on, a check runs each time Windows starts, in a small minimized window
+  that closes itself.
+- **Turn off auto-update.bat**: stops that.
+
+Good to know:
+- It installs only from this repository's GitHub Releases (the `TavernScribe-<version>-forever.zip` file), and only
+  a version newer than yours. It checks the zip first (one `TavernScribe` folder, with a `.toc` whose version
+  matches the release) and refuses it otherwise.
+- If World of Warcraft is running, it changes nothing and updates next time.
+- It never touches your saved data or game settings (they live in the game's `WTF` folder, which it never opens),
+  and it never edits the `.toc`.
+- The last 3 copies it replaced are kept in `%LOCALAPPDATA%\TavernScribeUpdater\backups`; to go back, copy one
+  over the `TavernScribe` folder. Its log is `%LOCALAPPDATA%\TavernScribeUpdater\updater.log`.
+- If you remove TavernScribe, the next startup check turns auto-update off by itself.
+- The repository must be public: the updater asks GitHub without signing in. (A private repository would need a
+  GitHub token stored on the gaming PC, which this updater doesn't do.)
+- The repository it uses is set in one line at the top of `updater.ps1` (`$Repo`).
+- If Windows warns about the .bat files the first time, choose "More info" then "Run anyway", or before unzipping,
+  right-click the downloaded zip, Properties, tick "Unblock", OK.
 
 ## Making a release
 1. Set `## Version:` in `TavernScribe/TavernScribe.toc` (for example `0.44`) and commit.
@@ -41,7 +67,7 @@ tell which game version to use, it lists the candidates: add a repository variab
 right id.
 
 ## Layout
-- `TavernScribe/`: the addon exactly as it is installed.
+- `TavernScribe/`: the addon exactly as it is installed (including `updater.ps1` and the three updater .bat files).
 - `tools/package.py`: builds the release zip and `release.json` (used by the workflow).
 - `tools/curseforge_upload.py`: uploads the zip to CurseForge (used by the workflow).
 - `.github/workflows/release.yml`: the release workflow.

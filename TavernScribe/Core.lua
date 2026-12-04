@@ -344,6 +344,10 @@ TS:RegisterEvent("PLAYER_LOGIN", function(self)
     self.me = self.UnitFull("player")
     local _, class = UnitClass("player")
     self.db.my[self.me] = { class = class, level = UnitLevel("player") }
+    -- one chat line the first time a new version loads (however it was installed); nothing on a fresh install
+    local seen = self.db.lastVersion
+    if seen and seen ~= self.version then self.Print("updated to " .. tostring(self.version) .. " (was " .. tostring(seen) .. ").") end
+    self.db.lastVersion = self.version
     self:Fire("READY")
 end)
 
