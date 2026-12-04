@@ -286,8 +286,9 @@ function TS:AcceptSeal(run)
     if old and old.sealed then
         local o = old.sealed
         -- (answer 1) the higher term wins; the same seal again changes nothing
-        if (s.term or 0) < (o.term or 0) then return false end
-        if s.term == o.term and tostring(s.author) >= tostring(o.author) then return false end
+        if (s.term or 0) < (o.term or 0) then return false, "outranked" end
+        if s.term == o.term and tostring(s.author) == tostring(o.author) then return false end
+        if s.term == o.term and tostring(s.author) > tostring(o.author) then return false, "outranked" end
     end
     run.tellings = run.tellings or {}
     local first = run.tellings.first
@@ -342,7 +343,17 @@ TS.handlers.JS = function(self, data, sender)
     -- the author sends their own seal (a catch-up copy comes from the author too)
     if run.sealed.author ~= sender or not run.members[sender] then return end
     run.sealed.term = tonumber(run.sealed.term) or 1
-    self:AcceptSeal(run)
+    local ok, why = self:AcceptSeal(run)
+    -- a lower seal than the one I wrote (an author back after the next one took over): answer with mine, once a
+    -- minute at most, so every copy ends up the same
+    local mine = self.db.runs[run.id]
+    if not ok and why == "outranked" and mine and mine.sealed and mine.sealed.author == self.me then
+        self.sealAnswered = self.sealAnswered or {}
+        if TS.now() - (self.sealAnswered[run.id] or 0) >= 60 then
+            self.sealAnswered[run.id] = TS.now()
+            self:Send("JS", TS.WireRun(mine), "GUILD")
+        end
+    end
 end
 
 ------------------------------------------------------------------------

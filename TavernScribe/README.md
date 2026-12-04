@@ -89,7 +89,11 @@ Put the `TavernScribe` folder in `World of Warcraft\_forever_\Interface\AddOns`.
   to classify them
 - `/ts status` shows the current run and what has been recorded outside dungeons, `/ts end` finishes the current tale now (and a paused one)
 - Leaving an unfinished dungeon pauses its tale: come back within 30 minutes with your companions and it carries on
-  (or you're asked: Resume Expedition / Begin Another Tale). `/ts resume` carries a paused tale on by hand.
+  (or you're asked: Resume Expedition / Begin Another Tale; after 30 minutes you're always asked, and after two
+  hours it's told). "A Tale Yet Untold" asks how a paused tale ends (never in combat). `/ts pause` pauses the current
+  tale without asking; `/ts resume` carries a paused tale on by hand.
+- Guild runs with other TavernScribe users get one shared tale, sealed once the company has voted or skipped (or 15
+  minutes after the run). Votes after the seal stay on your computer and only colour your own retellings.
 - `/ts recon` explains each run's numbers against the damage meter (`/ts recon detail` for more): how many fights
   were captured, waiting or missing, and how sure each number is
 - `/ts repair` shows what the 0.40 tracking fault got wrong and what would be corrected (nothing changes);

@@ -165,9 +165,17 @@ coherent and memorable stories. Composition comes before adding more one-liners.
   stay as earned, marked Unverified (no personal best, calibration or title). Shiny and tales never change.
 - **Expedition continuity.** Leaving an unfinished dungeon pauses its tale. Back within 30 minutes with companions
   from before (two, or one with the meter still counting on): it carries on. Mixed evidence, or a return later:
-  "Resume Expedition / Begin Another Tale". A pause finishes 30 minutes on if nobody from it is still grouped with
-  me, else after 2 hours, with another dungeon, or /ts end. Presence is kept per person (joined, left, time away);
+  "Resume Expedition / Begin Another Tale". (0.43.1) From 30 minutes to 2 hours it always asks; a pause ends only
+  after 2 hours, with another dungeon, /ts end, or the answer to "A Tale Yet Untold" (Our Work Here Is Done / The
+  Road Awaits / Not Every Tale Ends in Victory, asked when a tale pauses, never in combat; /ts pause asks nothing).
+  Companions leaving never ends a tale. Presence is kept per person (joined, left, time away);
   nothing done while someone was away is theirs. Wear and repairs while away aren't the tale's.
+- **The Company's Judgment (0.43.1).** A guild run with another TavernScribe user from the guild gets one tale,
+  written by an elected author (the alphabetically first guild member in the run on 0.43.1 or later) and sealed 15
+  minutes after the run, or once every user has voted or skipped. Everyone keeps the sealed tale, votes, verdicts and
+  awards exactly as sent. If the author doesn't seal, the next takes over a minute later; two seals: the higher term
+  wins, the other stays its writer's own telling. Votes after the seal are private and count for nothing. The
+  narrator comes from the run id and Shiny is a fixed 1 in 50. A solo player writes the tale alone, as before.
 - **Card corrections.** Ties: every tied leader. A leader whose number is unverified: no leadership card.
   Interrupts, cleanses and purges: everyone reaching the first step (0.42: the run's leader on each measured card is always shown, never left resting). Blessed Are the Clean is earned beside the two
   dispel cards, never instead (tiered by its weaker side once approved: settings.baneTiers). Tanking no longer
