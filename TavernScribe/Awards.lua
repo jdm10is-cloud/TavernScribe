@@ -1,0 +1,669 @@
+-- TavernScribe: who earned which card.
+-- Every member can earn cards: each person keeps their best 1-2, and a 3rd only if it is Rare or better.
+-- Nobody gets a card just for showing up; every card is for something that really happened.
+-- Whole-company cards: the best one, plus a second if it is Epic or better.
+local ADDON, TS = ...
+
+local HEALERS = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
+local CHAIN = { { 75, "chain5" }, { 50, "chain4" }, { 35, "chain3" }, { 20, "chain2" }, { 10, "chain1" } }
+local PULL = { { 20, "pull5" }, { 16, "pull4" }, { 12, "pull3" }, { 8, "pull2" }, { 5, "pull1" } }
+local STREAK = { { 30, "streak7" }, { 20, "streak6" }, { 15, "streak5" }, { 10, "streak4" }, { 8, "streak3" }, { 5, "streak2" }, { 3, "streak1" } }
+
+local function fmt(n)
+    n = math.floor(n or 0)
+    local s = tostring(n)
+    while true do
+        local k
+        s, k = s:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+        if k == 0 then break end
+    end
+    return s
+end
+TS.FormatNumber = fmt
+-- (0.40) for the narrow card backs: 171,864 -> "171.9k"; small numbers as they are
+function TS.ShortNumber(n)
+    n = tonumber(n) or 0
+    if n >= 1000000 then return string.format("%.1fm", n / 1000000) end
+    if n >= 10000 then return string.format("%.1fk", n / 1000) end
+    return fmt(n)
+end
+
+-- the member with the highest value of a stat (ties: alphabetical, so every client agrees)
+local function top(run, stat, filter)
+    local who, best
+    local names = {}
+    for name in pairs(run.members) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        local m = run.members[name]
+        local v = m.stats[stat] or 0
+        if (not filter or filter(m)) and v > 0 and (not best or v > best) then who, best = name, v end
+    end
+    return who, best or 0
+end
+
+-- (0.41) every member tied for the highest value (alphabetical), and that value
+local function tops(run, stat, filter)
+    local best, names = 0, {}
+    for name, m in pairs(run.members) do
+        local v = m.stats[stat] or 0
+        if (not filter or filter(m)) and v > 0 then
+            if v > best then best, names = v, { name } elseif v == best then names[#names + 1] = name end
+        end
+    end
+    table.sort(names)
+    return names, best
+end
+-- (0.41) how far a person's number can be trusted for a card: "ok", "min" (a verified minimum: a card, but no
+-- personal best) or nil (unverified: no card)
+local function trust(run, name, stat)
+    local s = TS.Reliability and TS:Reliability(run, name, stat)
+    if s == "unverified" then return nil end
+    if s == "min" then return "min" end
+    return "ok"
+end
+TS.CardTrust = trust
+-- was this member with the company at time t (unix seconds)? Unknown times count as present.
+local function presentAt(m, t)
+    if not t then return true end
+    if m.joined and m.joined > t then return false end
+    if m.left and m.left < t then return false end
+    -- (0.41) away for a while and back again
+    for _, a in ipairs(m.away or {}) do if a[1] and a[2] and t >= a[1] and t <= a[2] then return false end end
+    return true
+end
+TS.PresentAt = presentAt
+local function presentList(run, t)
+    local list = {}
+    for name, m in pairs(run.members) do if presentAt(m, t) then list[#list + 1] = name end end
+    table.sort(list)
+    return list
+end
+
+local function tier(list, n)
+    for _, t in ipairs(list) do if n >= t[1] then return t[2] end end
+end
+
+-- How many times a card has been earned, across everyone we know (rarer wins ties)
+local function timesEarned(cardId)
+    local n = 0
+    for _, p in pairs(TS.db.players) do
+        for _, c in ipairs(p.cards or {}) do if c.c == cardId then n = n + 1 end end
+    end
+    return n
+end
+
+function TS:FirstTimeHere(run, name)
+    local p = self:Player(name)
+    if name ~= self.me and (not p or (p.runs or 0) == 0) then return false end -- we don't know their history
+    for id, r in pairs(self.db.runs) do
+        if id ~= run.id and r.dungeon == run.dungeon and r.members and r.members[name] then return false end
+    end
+    return true
+end
+
+-- How battered the gear got, in words (when the bill in gold isn't known)
+function TS:WearWords(pct)
+    pct = pct or 0
+    if pct >= 75 then return "Fighting half naked"
+    elseif pct >= 50 then return "More rivet than armor"
+    elseif pct >= 25 then return "Armor held together with hope"
+    end
+    return "A few new dents"
+end
+
+------------------------------------------------------------------------
+-- Test thresholds: a running, adjustable set of steps for the performance cards. A card's rarity is the
+-- highest step its number reaches; under the first step there is no card. Amounts are for a level 60
+-- character and scale with level (a level 30 needs half); counts (interrupts, dispels, totems) don't scale.
+-- Adjust with /ts threshold <card> <1>,<2>,<3>,<4>,<5>; /ts thresholds lists them; /ts calibrate shows where
+-- real results fall. Comedy and luck cards keep their own rarity.
+------------------------------------------------------------------------
+-- (0.41) proposed Blessed Are the Clean (0.41: Bane of Enchantments) steps, each side; used only once approved (settings.baneTiers)
+TS.BANE_STEPS = { 8, 15, 30, 50, 80 }
+-- (0.42) harder, provisional steps from the clean 0.41 results (Epic and Legendary especially). The first step (who
+-- earns the card at all) is unchanged; only how rare it is got harder. Legendary needs
+-- level 60 (below it, Epic is the cap). 0.41 steps, for the record: damage 150k/300k/600k/1M/1.6M, healing
+-- 80k/160k/320k/550k/900k, tank 100k/200k/400k/700k/1.1M, windfury 5k/15k/35k/70k/125k, kicks 5/12/25/45/75,
+-- dispels and purge 8/20/40/70/110, totems 100/150/225/325/450, pharmacy 3/6/12/20/35.
+-- (0.43) the decided steps (user, Dec 4), all round numbers. Two kinds of card:
+--   * level-scaled (damage, healing, damage taken, Windfury): the table below is the level-60 table. At 60 a card
+--     that reaches the first step is at least Uncommon, and Legendary is reachable. Levels 1-59 use the same table
+--     scaled by level/60 (never under a fifth), each step rounded to 5k, Epic the cap. Provisional until tested.
+--   * counts (interrupts, cleanses, purges, totems, pharmacy): one flat table at every level, Legendary included.
+-- 0.42 steps, for the record: damage 150k/450k/850k/1.5M/2.4M, healing 80k/280k/550k/1M/1.6M, tank
+-- 100k/350k/650k/1.2M/1.9M, windfury 5k/40k/90k/180k/300k, kicks 5/18/35/60/100, dispels and purge 8/25/50/85/130,
+-- totems 100/200/300/425/600, pharmacy 3/8/15/25/40.
+TS.TEST_THRESHOLDS = {
+    damage   = { 150000, 400000, 700000, 1000000, 1500000, scale = true },
+    healing  = { 100000, 250000, 450000, 700000, 1000000, scale = true },
+    tank     = { 100000, 300000, 600000, 1000000, 1500000, scale = true },   -- provisional (not yet decided by the user)
+    windfury = { 20000, 50000, 100000, 150000, 250000, scale = true },
+    kicks    = { 10, 20, 30, 40, 60 },
+    dispels  = { 10, 25, 50, 75, 100 },
+    purge    = { 10, 25, 50, 75, 100 },
+    totems   = { 25, 75, 125, 200, 300 },    -- counted per run, not per minute
+    pharmacy = { 3, 5, 10, 20, 30 },         -- potions, healthstones, bandages used in combat (not food or drink)
+}
+TS.LEGENDARY_LEVEL = 60
+TS.STEPS_VERSION = "0.43"
+local function round5k(x) return math.floor(x / 5000 + 0.5) * 5000 end
+-- (0.43) a level-scaled card's steps below 60: the level-60 steps times level/60, rounded to 5k, rising
+function TS.ScaledSteps(steps, level)
+    local f = math.max(0.2, (level or 60) / 60)
+    local out, last = {}, 0
+    for i = 1, 5 do
+        if steps[i] then
+            local s = math.max(5000, round5k(steps[i] * f))
+            if s <= last then s = last + 5000 end
+            out[i], last = s, s
+        end
+    end
+    return out
+end
+-- the steps a card is judged on at a level (what the number must reach)
+function TS.StepsAt(card, steps, level)
+    if (TS.TEST_THRESHOLDS[card] or {}).scale and (level or 60) < TS.LEGENDARY_LEVEL then return TS.ScaledSteps(steps, level) end
+    return steps
+end
+-- the rarity a number reaches on given steps at a given level (0: below the first step).
+-- Level-scaled cards: Uncommon at least at 60, Epic the cap below it. Counts: no level lock.
+function TS.RarityOn(card, v, steps, level)
+    level = level or 60
+    local scaled = (TS.TEST_THRESHOLDS[card] or {}).scale
+    local eff = TS.StepsAt(card, steps, level)
+    local q = 0
+    for i = 1, 5 do if eff[i] and v >= eff[i] then q = i end end
+    if scaled and q > 0 then
+        if level >= TS.LEGENDARY_LEVEL then q = math.max(2, q) elseif q >= 5 then q = 4 end
+    end
+    return q
+end
+function TS:Thresholds(card)
+    local own = self.db.thresholds and self.db.thresholds[card]
+    return own or TS.TEST_THRESHOLDS[card]
+end
+-- the quality a card's number earns (nil: not a measured card, or the test thresholds are off; false: below the bar)
+function TS:TestQuality(c, run)
+    if self.db.settings.testThresholds == false then return nil end
+    local steps = self:Thresholds(c.c)
+    if not steps or not c.v then return nil end
+    local level = 60
+    local m = c.who ~= "group" and run.members[c.who]
+    if m and m.level then level = m.level elseif run.members[self.me] then level = run.members[self.me].level or 60 end
+    c.lvl = level
+    local q = TS.RarityOn(c.c, c.v, steps, level)
+    return q > 0 and q or false
+end
+
+-- (0.43) the level a holder earned a card at: their own level in that run (group cards too), else the level the
+-- card saved when it was rated. Nil when nothing was saved: a level is never guessed. ("group": no one holder.)
+function TS:CardLevel(card, holder)
+    if not card or holder == "group" then return nil end
+    local run = card.r and self.db and self.db.runs and self.db.runs[card.r]
+    local m = run and holder and run.members and run.members[holder]
+    if m and tonumber(m.level) then return tonumber(m.level) end
+    local l = card.tv and tonumber(card.tv:match("@L(%d+)"))
+    return l or tonumber(card.lvl)
+end
+
+-- What's new about a card for its holder, against what they earned before this run:
+--   mark "first" (never earned this card or its family), "tier" (a higher rarity than ever), "best" (their best result)
+--   prev: their previous best number; recent: how many of their last runs showed it; rest: shown too recently
+function TS:CardNovelty(run, c)
+    local holder = c.who == "group" and self.me or c.who
+    local p = self.db.players[holder]
+    local def = TS.CARDS[c.c]
+    local fam = def and (def.ladder or c.c)
+    -- two records: the actual personal best (every improvement), and the last one celebrated (shown with the tale).
+    -- A routine best is showcased again only pbMinPct% over the last celebrated one, so small gains add up.
+    local seenFam, bestQ, prev, celebrated = false, 0, nil, nil
+    for _, o in ipairs(p and p.cards or {}) do
+        local od = TS.CARDS[o.c]
+        if o.r ~= run.id and od and (od.ladder or o.c) == fam and not o.sh then
+            seenFam = true
+            bestQ = math.max(bestQ, o.q or od.quality or 1)
+            -- a Legacy award (measured the old way) is history, not a record to beat
+            if o.c == c.c and not self:IsLegacyCard(o, holder) and not o.uv then
+                local v = TS.StatNumber(o)
+                if v and (not prev or v > prev) then prev = v end
+                if v and not o.rec and (not celebrated or v > celebrated) then celebrated = v end
+            end
+        end
+    end
+    local v = c.v or TS.StatNumber(c)
+    local pct = tonumber(self.db.settings.pbMinPct) or 5
+    if v and prev and v > prev and not c.lb then c.pb = true end -- an actual new personal best, shown or not (a minimum never is)
+    if not seenFam then c.mark = "first"
+    elseif (c.q or 1) > bestQ then c.mark = "tier"
+    elseif c.pb and v >= (celebrated or prev) * (1 + pct / 100) then c.mark = "best" end
+    c.prev = celebrated or prev
+    c.actualPrev = prev
+    -- shown in their last runs (the tales themselves, newest first, this run left out)
+    local mine = {}
+    for id, r in pairs(self.db.runs) do
+        if id ~= run.id and r.members and r.members[holder] and (r.stop or 0) <= (run.stop or TS.now()) then mine[#mine + 1] = r end
+    end
+    table.sort(mine, function(a, b) return (a.stop or 0) > (b.stop or 0) end)
+    local recent, last3 = 0, false
+    for i = 1, math.min(5, #mine) do
+        for _, o in ipairs(mine[i].cards or {}) do
+            local od = TS.CARDS[o.c]
+            if od and (od.ladder or o.c) == fam and (o.who == c.who) then
+                recent = recent + 1
+                if i <= 3 then last3 = true end
+                break
+            end
+        end
+    end
+    c.recent = recent
+    c.rest = last3 or recent >= 2
+end
+
+function TS:ComputeAwards(run)
+    return TS.WithStoryNames(run and run.members, TS.ComputeAwardsInScope, self, run)
+end
+function TS:ComputeAwardsInScope(run)
+    local cand = {}
+    local function add(cardId, who, stat)
+        local def = TS.CARDS[cardId]
+        if def then
+            local c = { c = cardId, who = who, q = def.quality, st = stat }
+            cand[#cand + 1] = c
+            return c
+        end
+    end
+    local log = run.logOK
+    local meter = run.logOK or run.meterOK   -- totals from the combat log or Blizzard's damage meter
+
+    -- misfortune
+    local dier, deaths = top(run, "deaths")
+    if dier and deaths >= 2 then
+        if run.dungeon == "Scholomance" then add("probation", dier, deaths .. " deaths") else add("floor", dier, deaths .. " deaths") end
+    end
+    local faller = top(run, "fall")
+    if faller then add("gravity", faller, "fell to death") end
+    local lava = top(run, "lava")
+    if lava then add("lava", lava, "died in lava") end
+    local breaker, cc = top(run, "cc")
+    if breaker then add("collateral", breaker, cc .. (cc == 1 and " broken sheep" or " broken crowd controls")) end
+    for name, m in pairs(run.members) do
+        if (m.stats.rolls or 0) >= 3 and (m.stats.won or 0) == 0 then add("badluck", name, m.stats.rolls .. " rolls, none won") end
+    end
+    local fixer, loss = top(run, "durLoss")
+    if fixer and loss >= 15 then
+        local copper = run.members[fixer].stats.repairCopper
+        add("repair", fixer, copper and ("Repair bill: " .. TS.Money(copper)) or TS:WearWords(loss))
+    end
+
+    -- glory and support
+    -- (0.41) leadership cards go to every tied leader; a leader whose number is unverified means nobody can be
+    -- said to have led, so that card isn't given. A verified minimum still earns its card (marked, never a best).
+    local function leaders(cardId, stat, filter, label, statOf)
+        local names, v = tops(run, stat, filter)
+        if not meter or #names == 0 then return names, v end
+        for _, n in ipairs(names) do if not trust(run, n, statOf or stat) then return {}, v end end
+        for _, n in ipairs(names) do
+            local c = add(cardId, n, fmt(v) .. label)
+            if c then c.v = v; c.head = true; if trust(run, n, statOf or stat) == "min" then c.lb = true end end
+        end
+        return names, v
+    end
+    local dmgNames, dmg = leaders("damage", "dmg", nil, " damage")
+    local dmgWho = dmgNames[1]
+    for _, m in pairs(run.members) do m.stats.healOthers = TS.HealForOthers and TS.HealForOthers(m) or m.stats.heal end
+    leaders("healing", "healOthers", function(m) return HEALERS[m.class] end, " healing", "heal")
+    -- the tanking card goes to whoever actually tanked the run (damage taken alone doesn't make a tank);
+    -- (0.41) dying no longer rules it out: enduring the punishment is the deed
+    leaders("tank", "taken", function(m) return self:VoteRole(run, m.name or "") == "tank" end, " damage taken")
+
+    -- (0.41) interrupts, cleanses and purges: everyone whose own number reaches the card's first step earns it
+    -- (with the test thresholds off, a developer setting, only the leader above the old minimum)
+    local stepsOn = self.db.settings.testThresholds ~= false
+    local function firstStep(cardId, level)
+        local steps = self:Thresholds(cardId)
+        if not steps or not steps[1] then return nil end
+        return TS.StepsAt(cardId, steps, level)[1]
+    end
+    local function qualifiers(cardId, stat, trustStat, minOff, label)
+        local out = {}
+        if not meter then return out end
+        if stepsOn then
+            for name, m in pairs(run.members) do
+                local v = m.stats[stat] or 0
+                local need = firstStep(cardId, m.level)
+                if need and v >= need and trust(run, name, trustStat) then out[#out + 1] = { name, v } end
+            end
+        else
+            local names, v = tops(run, stat)
+            if v >= minOff then for _, n in ipairs(names) do if trust(run, n, trustStat) then out[#out + 1] = { n, v } end end end
+        end
+        table.sort(out, function(x, y) if x[2] ~= y[2] then return x[2] > y[2] end return x[1] < y[1] end)
+        for _, e in ipairs(out) do
+            local c = add(cardId, e[1], label(e[1], e[2]))
+            if c then
+                c.v = e[2]
+                -- (0.42) the top number (and anyone tied with it) heads this award: it's never left resting
+                if e[2] == out[1][2] then c.head = true end
+                if trust(run, e[1], trustStat) == "min" then c.lb = true end
+            end
+        end
+        return out
+    end
+    local kickers = qualifiers("kicks", "kicks", "kicks", 3, function(_, v) return v .. " interrupts" end)
+    local kicker, kicks = kickers[1] and kickers[1][1], kickers[1] and kickers[1][2] or 0
+    -- (0.39) dispels in two kinds: afflictions cleansed from the company, and the enemy's enchantments stripped.
+    for _, m in pairs(run.members) do
+        local purged, cleansed, pBy, cBy, uBy = TS.DispelSplit(m.stats.dispelBy)
+        m.stats.cleansed, m.stats.purged, m.stats.cleanseBy, m.stats.purgeBy, m.stats.unknownDispelBy = cleansed, purged, cBy, pBy, uBy
+        -- unfamiliar names, gathered for the catalogue
+        if uBy and TS.db then
+            TS.db.dispelUnknown = TS.db.dispelUnknown or {}
+            for name, n in pairs(uBy) do
+                local e = TS.db.dispelUnknown[name] or { n = 0, classes = {} }
+                e.n = e.n + n; e.classes[m.class or "?"] = true; e.last = run.dungeon
+                TS.db.dispelUnknown[name] = e
+            end
+        end
+    end
+    local function listOf(by)
+        local parts = {}
+        for spell, n in pairs(by or {}) do parts[#parts + 1] = { spell, n } end
+        table.sort(parts, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+        for i, pr in ipairs(parts) do parts[i] = pr[1] .. " " .. pr[2] end
+        return #parts > 0 and (": " .. table.concat(parts, ", ")) or ""
+    end
+    -- (0.41) the individual cards stand on their own; Blessed Are the Clean (0.41: Bane of Enchantments) is earned beside them, never instead
+    qualifiers("dispels", "cleansed", "dispels", 5, function(n, v) return v .. " cleanses" .. listOf(run.members[n].stats.cleanseBy) end)
+    qualifiers("purge", "purged", "dispels", 5, function(n, v) return v .. " stripped" .. listOf(run.members[n].stats.purgeBy) end)
+    -- Blessed Are the Clean (0.41: Bane of Enchantments): both kinds in earnest. With the tiered rule switched on (settings.baneTiers, awaiting
+    -- approval) each side must reach a step and the weaker side sets the rarity; otherwise 5 of each, Rare.
+    if meter then
+        for name, m in pairs(run.members) do
+            local cl, pu = m.stats.cleansed or 0, m.stats.purged or 0
+            local weaker = math.min(cl, pu)
+            local ok = trust(run, name, "dispels")
+            local q
+            if self.db.settings.baneTiers then
+                for i, step in ipairs(TS.BANE_STEPS) do if weaker >= step then q = i end end
+            elseif cl >= 5 and pu >= 5 then q = TS.CARDS.dispelboth and TS.CARDS.dispelboth.quality or 3 end
+            if ok and q then
+                local c = add("dispelboth", name, pu .. " stripped · " .. cl .. " cleansed")
+                if c then
+                    -- (0.43) its number is the total removed, both kinds (the rule still goes by each side)
+                    c.v = pu + cl; c.q = q; c.fixedQ = true
+                    if self.db.settings.baneTiers then c.tv = table.concat(TS.BANE_STEPS, "/") .. " weaker side" end
+                    if ok == "min" then c.lb = true end
+                end
+            end
+        end
+    end
+    -- Windfury Totem's extra swings, and my own totems
+    local wfTotal, wfParts = 0, {}
+    for name, m in pairs(run.members) do
+        local v = m.stats.wf or 0
+        if v > 0 then wfTotal = wfTotal + v; wfParts[#wfParts + 1] = { name, v } end
+    end
+    -- Best: the Windfury buff on each fighter said which shaman's totem it was (Auras.lua)
+    local byBuff = false
+    if meter then
+        local names = {}
+        for name in pairs(run.members) do names[#names + 1] = name end
+        table.sort(names)
+        for _, name in ipairs(names) do
+            local m = run.members[name]
+            local g = m.stats.given and m.stats.given.wf or 0
+            if g > 0 then byBuff = true end
+            if g >= 500 then
+                local to = {}
+                for w, n in pairs(m.stats.givenTo and m.stats.givenTo.wf or {}) do to[#to + 1] = { w, n } end
+                table.sort(to, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+                local parts = {}
+                for i = 1, math.min(3, #to) do parts[i] = TS.first(to[i][1]) .. " " .. fmt(to[i][2]) end
+                local c = add("windfury", name, fmt(g) .. " Windfury damage: " .. table.concat(parts, ", "))
+                if c then c.v = g; c.how = m.stats.givenHow and m.stats.givenHow.wf end
+            end
+        end
+        local ids = {}
+        for id, sh in pairs(run.sharedGiven or {}) do if sh.key == "wf" then ids[#ids + 1] = id; byBuff = true end end
+        table.sort(ids)
+        for _, id in ipairs(ids) do
+            local sh = run.sharedGiven[id]
+            if sh.amount >= 500 then
+                local cs = {}
+                for i, c in ipairs(sh.casters) do cs[i] = TS.first(c) end
+                local c = add("windfury", "group", fmt(sh.amount) .. " Windfury damage")
+                if c then c.by = "The shamans: " .. table.concat(cs, " and "); c.with = sh.casters; c.v = sh.amount end
+            end
+        end
+    end
+    if meter and wfTotal >= 500 and not byBuff then
+        -- who dropped it, only from what was seen: confirmed casts, or the only shaman in the party.
+        -- Two shamans with Windfury: the game can't say whose totem gave which swing, so they share it.
+        local providers, shamans = {}, {}
+        for name, m in pairs(run.members) do
+            if m.class == "SHAMAN" then shamans[#shamans + 1] = name end
+            if m.stats.wfCast or (m.stats.totemBy and (m.stats.totemBy["Windfury Totem"] or 0) > 0) then providers[#providers + 1] = name end
+        end
+        table.sort(providers); table.sort(shamans)
+        if #providers == 0 and #shamans == 1 then providers = shamans end
+        table.sort(wfParts, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+        local parts = {}
+        for i = 1, math.min(3, #wfParts) do parts[i] = TS.first(wfParts[i][1]) .. " " .. fmt(wfParts[i][2]) end
+        local st = fmt(wfTotal) .. " Windfury damage: " .. table.concat(parts, ", ")
+        if #providers == 1 then
+            local c1 = add("windfury", providers[1], st)
+            if c1 then c1.v = wfTotal end
+        else
+            -- shared by the shamans, or nobody confirmed (no names given)
+            local names = {}
+            for _, n in ipairs(providers) do names[#names + 1] = TS.first(n) end
+            local c = add("windfury", "group", st)
+            if c then
+                c.by = #names >= 2 and ("The shamans: " .. table.concat(names, " and ")) or "The party's Windfury"
+                if #providers >= 2 then c.with = providers end
+            end
+        end
+    end
+    for name, m in pairs(run.members) do
+        if (m.stats.totems or 0) >= ((self.db.settings.testThresholds == false) and 30 or 1) then
+            local parts = {}
+            for t, n in pairs(m.stats.totemBy or {}) do parts[#parts + 1] = { t:gsub(" Totem$", ""), n } end
+            table.sort(parts, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+            local list = {}
+            for i = 1, math.min(3, #parts) do list[i] = parts[i][1] .. " " .. parts[i][2] end
+            local c = add("totems", name, m.stats.totems .. " totems: " .. table.concat(list, ", "))
+            if c then c.v = m.stats.totems end
+        end
+    end
+
+    local pharm, used = top(run, "consum")
+    if pharm and used >= ((self.db.settings.testThresholds == false) and 3 or 1) then
+        local c = add("pharmacy", pharm, used .. " potions and the like")
+        if c then c.v = used end
+    end
+
+    -- luck
+    local goblin, won = top(run, "won")
+    if goblin and won >= 2 then add("lootgoblin", goblin, won .. " rolls won") end
+    for name, m in pairs(run.members) do
+        if (m.stats.best or 0) >= 100 then add("natural100", name, "won with 100")
+        elseif (m.stats.best or 0) >= 98 then add("lucky", name, "won with " .. m.stats.best) end
+    end
+    local dresser, pieces = top(run, "newGear")
+    if dresser then
+        local c = add("newthreads", dresser, pieces .. (pieces == 1 and " new piece" or " new pieces"))
+        if c then c.v = pieces end
+    end
+    for name in pairs(run.members) do
+        if self:FirstTimeHere(run, name) then add("freshmeat", name, "first recorded visit") end
+    end
+
+    -- the whole company
+    -- (0.41) company cards go to the members who were actually there for the deed (c.party), where it's known
+    local lastKill
+    for _, b in ipairs(run.bosses) do if b.killed and b.t and (not lastKill or b.t > lastKill) then lastKill = b.t end end
+    local totalDeaths = 0
+    for _, m in pairs(run.members) do totalDeaths = totalDeaths + (m.stats.deaths or 0) end
+    if (run.kills or 0) >= 1 and totalDeaths == 0 then
+        local c = add("deathless", "group", "0 deaths")
+        if c then c.party = presentList(run, lastKill) end
+    end
+    -- (0.41) only for a run verified as finished: an unknown last boss is no longer taken as success
+    if (run.kills or 0) >= 1 and (run.wipes or 0) >= 3 and self:RunFinished(run) == true then
+        local c = add("barely", "group", run.wipes .. " wipes")
+        if c then c.party = presentList(run, lastKill) end
+    end
+    local chainCard = tier(CHAIN, run.bestChain or 0)
+    if meter and chainCard then
+        local c = add(chainCard, "group", run.bestChain .. (run.meterOK and " foes without a rest" or " kills without a rest"))
+        if c and type(run.bestChainWho) == "table" and #run.bestChainWho > 0 then c.party = run.bestChainWho end
+    end
+    if run.bestPull and run.bestPull.n then
+        local pullCard = tier(PULL, run.bestPull.n)
+        -- the size of the largest fight is the whole company's: nothing shows who gathered the foes
+        if meter and pullCard then
+            local c = add(pullCard, "group", run.bestPull.n .. (run.bestPull.meter and " foes in one fight" or " kills in one fight"))
+            if c and type(run.bestPull.party) == "table" and #run.bestPull.party > 0 then c.party = run.bestPull.party end
+        end
+    end
+    for name, m in pairs(run.members) do
+        local s = tier(STREAK, m.stats.bestStreak or 0)
+        if log and s then add(s, name, m.stats.bestStreak .. " killing blows in a row") end
+    end
+    if run.dungeon == "The Deadmines" then
+        for _, b in ipairs(run.bosses) do
+            if b.killed and b.name == "Edwin VanCleef" then
+                local c = add("captain", "group", "VanCleef defeated")
+                if c then c.party = presentList(run, b.t) end
+                break
+            end
+        end
+    end
+
+    -- secret combinations
+    if meter and dmgWho and dier and dmgWho == dier and deaths >= 2 then add("glasscannon", dier, "most damage, most deaths") end
+    if meter and run.bestPull and run.bestPull.n >= 12 and (run.bestPull.deaths or 0) == 0 then
+        add("controlledchaos", "group", run.bestPull.n .. (run.bestPull.meter and " foes, nobody fell" or " kills, nobody fell"))
+    end
+    local looter, loot = top(run, "loot")
+    if dier and looter == dier and deaths >= 2 and loot >= 2 then add("luckyidiot", dier, "most deaths, most loot") end
+    -- (0.41) every boss won back after 2+ wipes, each with who was there for its kill; one card holds them all, and
+    -- each holder's copy lists only the comebacks they were there for (ApplyRun)
+    local comebacks = {}
+    for _, b in ipairs(run.bosses) do
+        if b.killed and (b.wipes or 0) >= 2 then
+            comebacks[#comebacks + 1] = { boss = b.name, wipes = b.wipes, t = b.t, party = presentList(run, b.t) }
+        end
+    end
+    if #comebacks > 0 then
+        local first = comebacks[1]
+        local label = first.boss .. " after " .. first.wipes .. " wipes"
+        if #comebacks > 1 then label = label .. " (and " .. (#comebacks - 1) .. " more)" end
+        local c = add("comeback", "group", label)
+        if c then
+            c.boss, c.wipes, c.killT = first.boss, first.wipes, first.t
+            c.events = comebacks
+            local union, seen = {}, {}
+            for _, e in ipairs(comebacks) do for _, n in ipairs(e.party) do if not seen[n] then seen[n] = true; union[#union + 1] = n end end end
+            table.sort(union)
+            c.party = union
+        end
+    end
+
+    -- the test thresholds: a performance card's rarity is what its number reaches (and below the first step,
+    -- no card at all); every result is kept for /ts calibrate either way
+    local kept = {}
+    for _, c in ipairs(cand) do
+        c.mv = TS.MEASURE[c.c]
+        local q = self:TestQuality(c, run)
+        if q == false then
+            -- below the bar: no card
+        else
+            if q then
+                c.q = q; c.tq = true
+                -- the steps it was judged by, kept with the award (later changes never alter it)
+                local steps = self:Thresholds(c.c) or {}
+                c.tv = table.concat(steps, "/") .. "@L" .. tostring(c.lvl or "?")
+            end
+            kept[#kept + 1] = c
+        end
+    end
+    cand = kept
+    -- what makes each one worth showing now: a first, a new tier, a personal best (see CardNovelty)
+    for _, c in ipairs(cand) do self:CardNovelty(run, c) end
+    -- pick: per person, the most noteworthy first (a first discovery, a new tier, a personal best, then quality),
+    -- a card shown in their last few runs without anything new about it rests (it's recorded, not showcased)
+    local rarity = {}
+    for _, c in ipairs(cand) do rarity[c.c] = rarity[c.c] or timesEarned(c.c) end
+    local function score(c)
+        return (c.mark == "first" and 6 or c.mark == "tier" and 5 or c.mark == "best" and 4 or 0) + (c.q or 1) - (c.recent or 0) * 1.5
+    end
+    table.sort(cand, function(a, b)
+        local sa, sb = score(a), score(b)
+        if sa ~= sb then return sa > sb end
+        if a.q ~= b.q then return a.q > b.q end
+        if rarity[a.c] ~= rarity[b.c] then return rarity[a.c] < rarity[b.c] end
+        return TS.hash(run.id .. a.c .. a.who) < TS.hash(run.id .. b.c .. b.who)
+    end)
+    -- Showcase, in passes (rarity, novelty and the story's need are three different things):
+    --   1. guaranteed: a first discovery, a new rarity tier, a celebrated personal best, any Epic or Legendary
+    --   2. everyone with a card of their own gets one, before anyone gets a second (no participation cards: only
+    --      what they earned, and nothing resting)
+    --   3. the company's own card
+    --   4. the rest by worth, two each (a third if Rare or better); routine cards shown in recent runs rest
+    -- No hard limit on how many: the tale's card strip pages.
+    local picked, count, seen, chosen = {}, {}, {}, {}
+    run.recorded = {}
+    local function bucketOf(c) return c.by and "shared" or c.who end
+    local function take(c)
+        chosen[c] = true
+        picked[#picked + 1] = c
+        local b = bucketOf(c)
+        count[b] = (count[b] or 0) + 1
+    end
+    local unique = {}
+    for _, c in ipairs(cand) do
+        local key = c.c .. "|" .. c.who
+        if not seen[key] then seen[key] = true; unique[#unique + 1] = c end
+    end
+    -- (0.42) and the run's leader on each measured award (most damage, healing, damage tanked; most interrupts,
+    -- cleanses, purges): resting hid the real leader while a smaller number was shown in its place
+    for _, c in ipairs(unique) do
+        if c.mark == "tier" or c.mark == "best" or (c.q or 1) >= 4 or c.head then take(c) end
+    end
+    -- first discoveries are guaranteed too, up to three a person in one tale (in someone's first runs nearly
+    -- everything is a first; the rest are recorded, and show as New in the collection)
+    for _, c in ipairs(unique) do
+        if not chosen[c] and c.mark == "first" and (count[bucketOf(c)] or 0) < (c.who == "group" and 2 or 3) then take(c) end
+    end
+    for _, c in ipairs(unique) do
+        if not chosen[c] and c.who ~= "group" and not c.by and (count[c.who] or 0) == 0 and not c.rest then take(c) end
+    end
+    for _, c in ipairs(unique) do
+        if not chosen[c] and c.who == "group" and (count.group or 0) == 0 and not c.rest then take(c) end
+    end
+    for _, c in ipairs(unique) do
+        if not chosen[c] then
+            local b = bucketOf(c)
+            local n = count[b] or 0
+            local limit = (c.who == "group") and 1 or 2
+            if not c.rest and (n < limit or (n == limit and c.q >= (c.who == "group" and 4 or 3))) then take(c) end
+        end
+    end
+    for _, c in ipairs(unique) do
+        if not chosen[c] then c.rec = true; run.recorded[#run.recorded + 1] = c end
+    end
+    -- people first (in the order they earned their best card), the whole company last
+    local order = {}
+    for i, c in ipairs(picked) do order[c] = i end
+    table.sort(picked, function(a, b)
+        if (a.who == "group") ~= (b.who == "group") then return b.who == "group" end
+        return order[a] < order[b]
+    end)
+    local chance = math.max(2, tonumber(self.db.settings.shinyChance) or 50)
+    for _, c in ipairs(picked) do
+        if TS.hash(run.id .. ":" .. c.c .. ":" .. c.who .. ":shiny") % chance == 0 then c.s = true end
+    end
+    return picked
+end

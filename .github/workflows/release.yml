@@ -1,0 +1,31 @@
+name: Release
+
+# Push a tag like v0.43 (matching "## Version: 0.43" in TavernScribe.toc) and this builds
+# TavernScribe-0.43-forever.zip plus release.json and publishes them as a GitHub Release.
+# WowUp picks the release up from there and updates the addon.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the zip and release.json
+        id: pkg
+        run: python3 tools/package.py "${GITHUB_REF_NAME}"
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "${{ steps.pkg.outputs.zip }}" dist/release.json \
+            --title "TavernScribe ${{ steps.pkg.outputs.version }}" \
+            --notes "TavernScribe ${{ steps.pkg.outputs.version }} for WoW Forever. Install with WowUp, or unzip into World of Warcraft\\_forever_\\Interface\\AddOns."

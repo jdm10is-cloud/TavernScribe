@@ -1,0 +1,57 @@
+## Interface: 16001
+## Title: TavernScribe
+## Notes: Tales of your dungeon runs, collectible award cards, and a memory for the adventurers you meet. A GuildWorks companion that also works on its own.
+## Author: TavernScribe
+## Version: 0.43
+## SavedVariables: TavernScribeDB
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## AddonCompartmentFunc: TavernScribe_Toggle
+
+Core.lua
+Comm.lua
+Data\Cards.lua
+Data\Phrases.lua
+Data\Narrators.lua
+Data\StoryParts.lua
+Data\Themes.lua
+Data\Motifs.lua
+Data\SpecNames.lua
+Data\Identity.lua
+Data\ComposeVoices.lua
+Data\ComposeDeeds.lua
+Data\ComposeFocus.lua
+Data\Focus.lua
+Data\Dungeons.lua
+Data\DungeonsForever.lua
+Data\NarratorProfiles.lua
+Players.lua
+TalentTrees.lua
+Tracker.lua
+Auras.lua
+Roads.lua
+Adventurer.lua
+Combat.lua
+Awards.lua
+Calibrate.lua
+Repair.lua
+CardBacks.lua
+Story.lua
+Narrative.lua
+Compose.lua
+Votes.lua
+Sync.lua
+Meters.lua
+Talents.lua
+UI\Widgets.lua
+UI\Theme.lua
+UI\Card.lua
+UI\Main.lua
+UI\Tales.lua
+UI\Collection.lua
+UI\Adventurers.lua
+UI\Appearance.lua
+UI\Options.lua
+UI\VotePopup.lua
+UI\AnotherTelling.lua
+UI\Recognition.lua
+Data\BankAdditions.lua

@@ -1,0 +1,3 @@
+# Keep every file byte-for-byte as committed (no line-ending conversion), so a release zip
+# built on GitHub matches one built locally.
+* -text
