@@ -38,6 +38,27 @@ local function sortedPairs(t)
 end
 
 -- { big, unit, rows = { { name, value, class } }, rowsTitle, facts = { "..." }, measure }
+-- (0.43.3) the falls, each place once with how often: "Fell 3 times: twice between bosses, once unrecorded".
+-- The most frequent place first; places that tie keep the order they first happened in.
+local function times(n) return n == 1 and "once" or n == 2 and "twice" or (n .. " times") end
+function TS.FellLine(falls)
+    if #falls == 0 then return "Never fell" end
+    local count, order = {}, {}
+    for _, w in ipairs(falls) do
+        if not count[w] then count[w] = 0; order[#order + 1] = w end
+        count[w] = count[w] + 1
+    end
+    if #order == 1 then
+        return "Fell " .. times(#falls) .. (#falls == 1 and ": " or #falls == 2 and ", both " or ", all ") .. order[1]
+    end
+    local pos = {}
+    for i, w in ipairs(order) do pos[w] = i end
+    table.sort(order, function(a, b) if count[a] ~= count[b] then return count[a] > count[b] end return pos[a] < pos[b] end)
+    local parts = {}
+    for _, w in ipairs(order) do parts[#parts + 1] = times(count[w]) .. " " .. w end
+    return "Fell " .. times(#falls) .. ": " .. table.concat(parts, ", ")
+end
+
 function TS:CardBack(card, holder)
     local def = TS.CARDS[card.c]
     local run = card.r and self.db.runs and self.db.runs[card.r]
@@ -48,7 +69,21 @@ function TS:CardBack(card, holder)
     local n, unit = (head or ""):match("^([%d,]+)%s+(.+)$")
     if n then out.big, out.unit = n, unit else out.big = head end
 
-    if card.c == "windfury" then
+    if TS.IsGroupBond and TS.IsGroupBond(card.c) then
+        -- (0.43.3) a group bond: how many runs the same company had shared when it was earned, and who they are
+        local need = tonumber(card.c:match("(%d+)$"))
+        local n = tonumber(card.n) or need
+        out.big, out.unit = tostring(n), "runs together"
+        out.rowsTitle = "The company"
+        local names = {}
+        for nm in tostring(card.w or ""):gmatch("[^,]+") do
+            local pl = self.db.players and self.db.players[nm]
+            names[#names + 1] = { TS.first(nm), nil, (run and run.members[nm] and run.members[nm].class) or (pl and pl.class) }
+        end
+        table.sort(names, function(a, b) return a[1] < b[1] end)
+        out.rows = names
+        return out
+    elseif card.c == "windfury" then
         out.rowsTitle = "Through whose blows"
         for _, pr in ipairs(pairsOf(detail)) do out.rows[#out.rows + 1] = { pr[1], pr[2], classOf(pr[1], run) } end
         if #out.rows == 0 and m and m.stats and m.stats.givenTo and m.stats.givenTo.wf then
@@ -227,10 +262,9 @@ function TS:CardBack(card, holder)
         if run and run.deathLog then
             local falls = {}
             for _, d in ipairs(run.deathLog) do
-                if d.who == holder then falls[#falls + 1] = d.kind == "boss" and (d.enc or "a boss") or (d.kind == "trash" and "between bosses" or "somewhere unrecorded") end
+                if d.who == holder then falls[#falls + 1] = d.kind == "boss" and ("at " .. (d.enc or "a boss")) or (d.kind == "trash" and "between bosses" or "unrecorded") end
             end
-            if #falls == 0 then out.facts[#out.facts + 1] = "Never fell"
-            else out.facts[#out.facts + 1] = "Fell " .. (#falls == 1 and "once" or (#falls .. " times")) .. ": " .. table.concat(falls, ", ") end
+            out.facts[#out.facts + 1] = TS.FellLine(falls)
         end
         if not taken and #out.facts == 0 then out.facts[#out.facts + 1] = "What hit them wasn't recorded for this expedition" end
     elseif card.c == "floor" and run and run.deathLog then

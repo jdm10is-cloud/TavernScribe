@@ -294,6 +294,7 @@ local function back(f)
         r.name:SetWordWrap(true)
         r.value = UI.Font(b, "GameFontHighlightSmall", "", "RIGHT")
         r.value:SetWidth(46)
+        r.value:SetWordWrap(false)   -- (0.43.3) a value never wraps onto the next row; the name gives way instead
         b.rows[i] = r
     end
     b.facts = UI.Font(b, "GameFontHighlightSmall", "", "CENTER")
@@ -651,6 +652,22 @@ function UI.SetCard(f, card, holder, info, count, copies)
     local wide = false
     for _, d in ipairs(data.rows) do if d[4] then wide = true end end
     local valueW = wide and 62 or 46
+    -- (0.43.3) the value column is as wide as its widest value ("372.8k · 45%"), so a value never wraps; the
+    -- name column gives way (a long spell name wraps once, then is cut: "Power Word: Shi...")
+    do
+        local probe = b.rows[1].value
+        for i, d in ipairs(data.rows) do
+            if i > MAXROWS then break end
+            local txt = d[4] or (d[2] and TS.FormatNumber(d[2]))
+            if txt and not d.hdr then
+                probe:SetWidth(200)
+                probe:SetText(txt)
+                local w = math.ceil(probe:GetStringWidth() or 0) + 2
+                if w > valueW then valueW = w end
+            end
+        end
+        valueW = math.min(valueW, 78)
+    end
     local nameW = 126 - valueW - 4
     local heights, fitRows, used = {}, 0, 0
     -- (0.43) the breakdown's title takes its real height (it may wrap to two lines)
@@ -670,6 +687,24 @@ function UI.SetCard(f, card, holder, info, count, copies)
     end
     -- a list label left alone at the bottom with none of its rows says nothing: leave it off
     if fitRows > 0 and data.rows[fitRows].hdr then fitRows = fitRows - 1 end
+    -- (0.43.3) the last row carries the "+N more" marker: measure it with the marker, so a marker that pushes the
+    -- name onto a second line grows the row instead of drawing over the lines below; if it no longer fits, the
+    -- row before it takes the marker
+    while fitRows > 0 and #data.rows > fitRows do
+        local d, r = data.rows[fitRows], b.rows[fitRows]
+        if d.hdr then
+            used, fitRows = used - heights[fitRows], fitRows - 1
+        else
+            r.name:SetWidth(nameW)
+            r.name:SetText((d[1] or "") .. "  +" .. (#data.rows - fitRows))
+            local h = math.max(rowH, math.min(2 * rowH - 1, (r.name:GetStringHeight() or 10) + 2))
+            if used - heights[fitRows] + h <= avail then
+                used, heights[fitRows] = used - heights[fitRows] + h, h
+                break
+            end
+            used, fitRows = used - heights[fitRows], fitRows - 1
+        end
+    end
     b.rowsTitle:ClearAllPoints()
     b.rowsTitle:SetPoint("TOPLEFT", b, "TOPLEFT", 12, -y)
     if fitRows == 0 then b.rowsTitle:SetText("") end

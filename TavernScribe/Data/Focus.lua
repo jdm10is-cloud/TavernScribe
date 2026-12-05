@@ -14,7 +14,9 @@ TS.SIG_QUALITY = { 1, 2, 4, 7, 12 }
 
 -- What a narrator cares about: card ids, card kinds (comedy, luck, support, glory, bond) and vote names.
 local WARM   = { kinds = { comedy = true, bond = true, luck = true }, votes = { Kindred = true, Jester = true },
-                 cards = { floor = true, badluck = true, natural100 = true, familiar = true, partners = true, rideordie = true, repair = true } }
+                 cards = { floor = true, badluck = true, natural100 = true, familiar = true, partners = true, rideordie = true, repair = true,
+                 trio5 = true, trio25 = true, trio50 = true, quartet5 = true, quartet25 = true, quartet50 = true,
+                 fivesome5 = true, fivesome25 = true, fivesome50 = true } }
 local HONOR  = { votes = { Bulwark = true, Oathkeeper = true, Guardian = true, Stalwart = true, Paragon = true },
                  cards = { tank = true, deathless = true, comeback = true, chain3 = true, chain4 = true, chain5 = true } }
 local SOLDIER = { votes = { Bulwark = true, Tactician = true, Oathkeeper = true, Trailblazer = true },
@@ -52,6 +54,8 @@ TS.CARD_THEMES = {
     natural100 = "fortune", lucky = "fortune", lootgoblin = "fortune", newthreads = "fortune", luckyidiot = "fortune", badluck = "misfortune",
     floor = "misfortune", probation = "misfortune", gravity = "misfortune", lava = "misfortune", glasscannon = "haste",
     familiar = "fellowship", partners = "fellowship", rideordie = "fellowship", freshmeat = "growth",
+    trio5 = "fellowship", trio25 = "fellowship", trio50 = "fellowship", quartet5 = "fellowship", quartet25 = "fellowship",
+    quartet50 = "fellowship", fivesome5 = "fellowship", fivesome25 = "fellowship", fivesome50 = "fellowship",
     chain1 = "momentum", chain2 = "momentum", chain3 = "momentum", chain4 = "momentum", chain5 = "momentum",
     pull3 = "triumph", pull4 = "triumph", pull5 = "triumph",
 }
@@ -70,6 +74,16 @@ TS.TITLE_PAIRS = {
     { vote = "Kindred", card = "familiar", titles = { "Bound by Battle" } },
     { vote = "Kindred", card = "partners", titles = { "Bound by Battle" } },
     { vote = "Kindred", card = "rideordie", titles = { "Bound by Battle" } },
+    -- (0.43.3) the same three, four or five
+    { vote = "Kindred", card = "trio5", titles = { "Three for the Road" } },
+    { vote = "Kindred", card = "trio25", titles = { "Bound by Battle", "Three Who Stand" } },
+    { vote = "Kindred", card = "trio50", titles = { "A Cord of Three Strands" } },
+    { vote = "Kindred", card = "quartet5", titles = { "Bound by Battle" } },
+    { vote = "Kindred", card = "quartet25", titles = { "Bound by Battle", "Where the Four Winds Meet" } },
+    { vote = "Kindred", card = "quartet50", titles = { "The Hall Stands on Four" } },
+    { vote = "Kindred", card = "fivesome5", titles = { "Bound by Battle" } },
+    { vote = "Kindred", card = "fivesome25", titles = { "Bound by Battle", "Every Finger of the Hand" } },
+    { vote = "Kindred", card = "fivesome50", titles = { "Five Against the Dark" } },
     { vote = "Delvemaster", group = "controlledchaos", titles = { "Wisdom Beneath the Stone" } },
     { vote = "Trailblazer", group = "chain", titles = { "The Road Without Rest" } },
     { vote = "Oathkeeper", group = "comeback", titles = { "A Promise Kept" } },

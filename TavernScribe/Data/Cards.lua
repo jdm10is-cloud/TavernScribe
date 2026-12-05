@@ -162,6 +162,28 @@ TS.CARDS = {
     familiar = { title = "Familiar Face", label = "5 runs together", quality = 1, icon = I .. "INV_Misc_GroupNeedMore", kind = "bond", quote = "Didn't we do this last week?" },
     partners = { title = "Partners in Crime", label = "25 runs together", quality = 3, icon = I .. "INV_Misc_GroupNeedMore", kind = "bond", quote = "The usual, then." },
     rideordie = { title = "Ride or Die", label = "50 runs together", quality = 4, icon = I .. "INV_Misc_GroupNeedMore", kind = "bond", quote = "Wherever you go, I go." },
+
+    ------------------------------------------------------------------
+    -- (0.43.3) Group bonds: the same three, four or five, every one of them there (Sync.lua AwardGroupBonds)
+    ------------------------------------------------------------------
+    trio5 = { title = "Three for the Road", label = "5 runs, the same three", quality = 2, icon = I .. "INV_Misc_GroupNeedMore", kind = "bond",
+        quote = "One to lead, one to argue, one to bring snacks." },
+    trio25 = { title = "The Three-Legged Stool", label = "25 runs, the same three", quality = 3, icon = I .. "INV_Misc_GroupNeedMore", kind = "bond",
+        quote = "Take one leg away and see what happens." },
+    trio50 = { title = "A Cord of Three Strands", label = "50 runs, the same three", quality = 4, icon = I .. "INV_Misc_GroupNeedMore", kind = "bond",
+        quote = "Not quickly broken." },
+    quartet5 = { title = "Four Corners", label = "5 runs, the same four", quality = 2, icon = I .. "Spell_Holy_PrayerOfHealing02", kind = "bond",
+        quote = "Every side of the room covered." },
+    quartet25 = { title = "The Four Winds", label = "25 runs, the same four", quality = 4, icon = I .. "Spell_Holy_PrayerOfHealing02", kind = "bond",
+        quote = "Whichever way it blows, it's one of us." },
+    quartet50 = { title = "Pillars of the Hall", label = "50 runs, the same four", quality = 5, icon = I .. "Spell_Holy_PrayerOfHealing02", kind = "bond",
+        quote = "The roof stays up because we do." },
+    fivesome5 = { title = "A Full Table", label = "5 runs, the same five", quality = 3, icon = I .. "Spell_Holy_PrayerOfFortitude", kind = "bond",
+        quote = "Pull up a chair. No, not that one, that's taken." },
+    fivesome25 = { title = "The Whole Hand", label = "25 runs, the same five", quality = 4, icon = I .. "Spell_Holy_PrayerOfFortitude", kind = "bond",
+        quote = "Close it, and it's a fist." },
+    fivesome50 = { title = "Five Against the Dark", label = "50 runs, the same five", quality = 5, icon = I .. "Spell_Holy_PrayerOfFortitude", kind = "bond",
+        quote = "The dark keeps sending more. We keep coming back." },
 }
 
 for id, c in pairs(TS.CARDS) do c.id = id end

@@ -1407,10 +1407,20 @@ end
 local BUFFS = { "Power Word: Fortitude", "Frost Armor", "Ice Armor", "Mage Armor", "Demon Skin", "Demon Armor", "Lightning Shield",
     "Bloodlust", "Renew", "Power Word: Shield", "Arcane Intellect", "Mark of the Wild", "Thorns", "Rejuvenation", "Regrowth",
     "Fire Shield", "Shadow Protection", "Divine Spirit", "Inner Fire", "Mana Shield", "Ice Barrier", "Blessing of", "Divine Protection",
-    "Holy Shield", "Frenzy", "Enlarge", "Haste", "Shadow Shield", "Fire Ward", "Frost Ward", "Unholy Frenzy", "Heroism" }
+    "Holy Shield", "Frenzy", "Enlarge", "Haste", "Shadow Shield", "Fire Ward", "Frost Ward", "Unholy Frenzy", "Heroism",
+    -- (0.43.3) from the Scholomance run's /ts dispels: enemy enchantments (a dispel only ever takes a helpful effect
+    -- off a foe; Fury of Ragnaros was also removed by a warrior, whose only dispel works on foes)
+    "Arcane Focus", "Bone Armor", "Fury of Ragnaros", "Prayer of Fortitude", "Prayer of Spirit", "Seal of Reckoning",
+    "Seal of Sacrifice", "Wild Regeneration" }
 local HARMS = { "Poison", "Venom", "Plague", "Disease", "Curse", "Hex", "Corruption", "Fever", "Rot", "Sickness", "Blight", "Toxin",
     "Polymorph", "Fear", "Sleep", "Shadow Word: Pain", "Immolate", "Frost Nova", "Frostbolt", "Silence", "Entangling Roots",
-    "Hammer of Justice", "Banish", "Mind Control", "Weakness", "Agony", "Infection", "Affliction", "Burn" }
+    "Hammer of Justice", "Banish", "Mind Control", "Weakness", "Agony", "Infection", "Affliction", "Burn",
+    -- (0.43.3) harmful effects, so they were taken off the company (a dispel only ever takes a harmful effect off a friend)
+    "Amplify Damage", "Banshee Shriek", "Call of the Grave", "Chains of Ice", "Chilled", "Cone of Cold", "Cripple",
+    "Dominate Mind", "Enervate", "Faerie Fire", "Flame Buffet", "Flame Shock", "Frost Shock", "Grasping Vines",
+    "Immolation Trap", "Infected Bite", "Noxious Catalyst", "Shrink", "Slow", "Thunderclap", "Veil of Shadow", "Wither" }
+-- (0.43.3) left unclassified on purpose, for want of evidence whether each helps or harms its bearer:
+-- Chaotic Focus, Disjunction, Intense Pain, Submersion (see HANDOFF.md)
 local function anyIn(name, list) for _, w in ipairs(list) do if name:find(w, 1, true) then return true end end return false end
 -- (0.39) the two kinds, with what each removed. (0.40) Only names known to be one or the other count. The class
 -- proves nothing (a shaman both purges and cures), so an unfamiliar name stays unknown: kept for diagnostics and

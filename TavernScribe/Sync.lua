@@ -23,6 +23,93 @@ function TS:RemoveRunCards(runId)
     end
 end
 
+------------------------------------------------------------------------
+-- (0.43.3) Group bonds: the same three, four or five (me among them) across many runs. A group's count is the
+-- number of my stored runs where every one of them was there (a bigger company still counts for each smaller
+-- group in it), so runs before 0.43.3 count too. A group already past a tier gets its highest card once, at the
+-- next run where all of them are together; after that, one at each new tier. Old runs never get one.
+-- In one run the biggest group wins: a smaller group (or a pair) whose members are all in a card awarded in that
+-- run gets nothing then; a smaller group's own card comes at a later run where nothing bigger covers it.
+------------------------------------------------------------------------
+local GROUPS = { [3] = "trio", [4] = "quartet", [5] = "fivesome" }
+local GROUP_TIERS = { 50, 25, 5 }
+TS.GROUP_SIZES, TS.GROUP_TIERS = GROUPS, GROUP_TIERS
+function TS.IsGroupBond(id)
+    local fam = type(id) == "string" and id:match("^(%a+)%d+$")
+    return fam == "trio" or fam == "quartet" or fam == "fivesome"
+end
+
+function TS:GroupRunCount(names)
+    local n = 0
+    for _, r in pairs(self.db.runs or {}) do
+        local all = type(r.members) == "table"
+        if all then for _, nm in ipairs(names) do if not r.members[nm] then all = false break end end end
+        if all then n = n + 1 end
+    end
+    return n
+end
+
+-- returns the set of names covered by a group card awarded in this run
+function TS:AwardGroupBonds(run)
+    local covered = {}
+    local db = self.db
+    db.groupBonds = db.groupBonds or {}
+    -- runs that ended before group bonds existed here never get one (six hours' grace for the run being sealed now)
+    db.groupSince = db.groupSince or (time() - 6 * 3600)
+    if (run.stop or run.start or 0) < db.groupSince then return covered end
+    local others = {}
+    for name in pairs(run.members or {}) do if name ~= self.me then others[#others + 1] = name end end
+    table.sort(others)
+    local k = #others
+    if k < 2 or k > 4 then return covered end
+    local cands = {}
+    for mask = 1, 2 ^ k - 1 do
+        local set = { self.me }
+        for i = 1, k do if math.floor(mask / 2 ^ (i - 1)) % 2 == 1 then set[#set + 1] = others[i] end end
+        if GROUPS[#set] then
+            table.sort(set)
+            local key = table.concat(set, ",")
+            local got = db.groupBonds[key] or 0
+            local n = self:GroupRunCount(set)
+            for _, t in ipairs(GROUP_TIERS) do
+                if n >= t then
+                    if t > got then cands[#cands + 1] = { set = set, key = key, tier = t, n = n } end
+                    break
+                end
+            end
+        end
+    end
+    table.sort(cands, function(a, b)
+        if #a.set ~= #b.set then return #a.set > #b.set end
+        if a.tier ~= b.tier then return a.tier > b.tier end
+        if a.n ~= b.n then return a.n > b.n end
+        return a.key < b.key
+    end)
+    local awarded = {}
+    for _, c in ipairs(cands) do
+        local inside = false
+        for _, a in ipairs(awarded) do
+            local all = true
+            for _, nm in ipairs(c.set) do if not a.has[nm] then all = false break end end
+            if all then inside = true break end
+        end
+        if not inside then
+            c.has = {}
+            for _, nm in ipairs(c.set) do c.has[nm] = true; covered[nm] = true end
+            awarded[#awarded + 1] = c
+            db.groupBonds[c.key] = c.tier
+            local id = GROUPS[#c.set] .. c.tier
+            for _, holder in ipairs(c.set) do
+                local with = {}
+                for _, nm in ipairs(c.set) do if nm ~= holder then with[#with + 1] = TS.short(nm) end end
+                addCard(self:Player(holder, true), { c = id, q = TS.CARDS[id].quality, r = run.id, d = run.stop, dn = run.dungeon,
+                    bond = true, w = c.key, n = c.n, st = "with " .. table.concat(with, ", ") })
+            end
+        end
+    end
+    return covered
+end
+
 function TS:ApplyRun(run)
     local myRun = run.members[self.me] ~= nil
     for name, m in pairs(run.members) do
@@ -74,9 +161,20 @@ function TS:ApplyRun(run)
             end
         end
     end
-    -- relationship cards: runs I've shared with each person
+    -- relationship cards: runs I've shared with each person. (0.43.3) A group card awarded in this run (trio,
+    -- quartet, fivesome) covers its members: their pair card waits for a run where no bigger card covers them.
     if myRun then
         local me = self:Player(self.me, true)
+        local covered = self:AwardGroupBonds(run)
+        local function givePair(p, name, id)
+            local card = { c = id, q = TS.CARDS[id].quality, r = run.id, d = run.stop, dn = run.dungeon, bond = true }
+            local mine = {}
+            for k, v in pairs(card) do mine[k] = v end
+            mine.w, mine.st = name, "with " .. TS.short(name)
+            card.w, card.st = self.me, "with " .. TS.short(self.me)
+            addCard(me, mine)
+            addCard(p, card)
+        end
         for name in pairs(run.members) do
             if name ~= self.me then
                 local p = self:Player(name, true)
@@ -86,14 +184,18 @@ function TS:ApplyRun(run)
                     p.withMe = (p.withMe or 0) + 1
                     for _, t in ipairs(RELATIONSHIPS) do
                         if p.withMe == t[1] then
-                            local card = { c = t[2], q = TS.CARDS[t[2]].quality, r = run.id, d = run.stop, dn = run.dungeon, bond = true }
-                            local mine = {}
-                            for k, v in pairs(card) do mine[k] = v end
-                            mine.w, mine.st = name, "with " .. TS.short(name)
-                            card.w, card.st = self.me, "with " .. TS.short(self.me)
-                            addCard(me, mine)
-                            addCard(p, card)
+                            if covered[name] then
+                                -- the highest one waiting is kept
+                                if not p.pairWait or TS.CARDS[t[2]].quality > TS.CARDS[p.pairWait].quality then p.pairWait = t[2] end
+                            else
+                                givePair(p, name, t[2])
+                                if p.pairWait and TS.CARDS[p.pairWait].quality <= TS.CARDS[t[2]].quality then p.pairWait = nil end
+                            end
                         end
+                    end
+                    if p.pairWait and not covered[name] then
+                        givePair(p, name, p.pairWait)
+                        p.pairWait = nil
                     end
                 end
             end
@@ -324,7 +426,7 @@ function TS:DeliverCards(name)
     local list = {}
     for i = math.max(1, #p.cards - 39), #p.cards do
         local c = p.cards[i]
-        list[#list + 1] = { c = c.c, q = c.q, s = c.s, r = c.r, d = c.d, dn = c.dn, st = c.st, w = c.w, b = c.bond, sh = c.sh, by = c.by }
+        list[#list + 1] = { c = c.c, q = c.q, s = c.s, r = c.r, d = c.d, dn = c.dn, st = c.st, w = c.w, b = c.bond, sh = c.sh, by = c.by, n = c.n }
     end
     self:Send("CD", TS.Serialize(list), "WHISPER", name)
     p.delivered = #p.cards
@@ -338,7 +440,7 @@ TS.handlers.CD = function(self, data, sender)
     for _, c in ipairs(list) do
         if type(c) == "table" and TS.CARDS[c.c] then
             if addCard(me, { c = c.c, q = c.q, s = c.s, r = c.r, d = c.d, dn = c.dn, st = c.st, w = c.w, bond = c.b,
-                sh = c.sh and true or nil, by = type(c.by) == "string" and c.by or nil }) then added = added + 1 end
+                sh = c.sh and true or nil, by = type(c.by) == "string" and c.by or nil, n = tonumber(c.n) }) then added = added + 1 end
         end
     end
     if added > 0 then
