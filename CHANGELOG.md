@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.4
+- Card tooltips no longer say the same thing twice: a stat line with no number that only repeats the card's label (Glass Cannon, Death and Taxes, Lava Inspector, Fresh Meat) is left out. Numbers are always kept.
+- Turning a card over with the mouse on it updates the tooltip straight away: the back's tooltip lists the back (for Glass Cannon, both halves with names in full) and says "Click to turn the card back."
+
 ## 0.44.3
 - Long dropdowns (like Whose cards on the Cards tab) now open a small list: at most 12 rows, scroll with the mouse wheel, a slim scrollbar, and a filter box at the top (type to narrow, Enter picks the first match, Escape closes).
 - The list opens on whichever side of its button has more room and is sized to fit there (fewer rows, then no filter box), so it never covers its own button at any UI scale; with no room at all the game's own menu opens instead.

@@ -347,6 +347,28 @@ function UI.FlipCard(f)
     if not f.back then return end
     f.flipped = not f.flipped
     f.back:SetShown(f.flipped)
+    -- (0.44.4) the tooltip open over the card follows the turn, instead of still describing the other side
+    if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == f and not f.onEnter then UI.CardTooltip(f) end
+end
+
+-- (0.44.4) a stat line with no number that only says the label again in other words ("most damage, most deaths"
+-- under "Most damage and most deaths") isn't shown a second time
+local SAMEW = { the = 1, a = 1, an = 1, of = 1, ["in"] = 1, to = 1, ["and"] = 1, ["or"] = 1, this = 1, with = 1 }
+local function wordSet(s)
+    local t = {}
+    for w in tostring(s or ""):lower():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gmatch("%a+") do
+        if not SAMEW[w] then t[(w:gsub("s$", ""))] = true end
+    end
+    return t
+end
+function UI.RepeatsLabel(text, label)
+    if not text or not label or text:find("%d") then return false end
+    local any = false
+    for w in pairs(wordSet(text)) do
+        any = true
+        if not wordSet(label)[w] then return false end
+    end
+    return any
 end
 
 function UI.CardTooltip(f)
@@ -371,10 +393,18 @@ function UI.CardTooltip(f)
                 else GameTooltip:AddDoubleLine(r[1], (r[2] and TS.FormatNumber(r[2]) or "") .. (r[5] and ("  " .. r[5]) or ""), 1, 1, 1, 1, 1, 1) end
             end
         end
+        -- (0.44.4) the two halves (Glass Cannon), with every name in full
+        for _, col in ipairs(data.cols or {}) do
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddDoubleLine(col.head, col.big or "", 1, 0.82, 0, 1, 1, 1)
+            for _, it in ipairs(col.items or {}) do GameTooltip:AddDoubleLine(it[1] or "", it[2] or "", 1, 1, 1, 0.7, 0.7, 0.7) end
+        end
         for _, fact in ipairs(data.facts or {}) do GameTooltip:AddLine(fact, 0.85, 0.85, 0.85, true) end
+        GameTooltip:AddLine("Click to turn the card back.", 0.5, 0.8, 1)
         GameTooltip:Show()
         return
     end
+    if head and not ladder and UI.RepeatsLabel(head, def.label) then head = nil end
     if head then GameTooltip:AddLine(card.c == "repair" and TS.ColorMoney(head) or head, 1, 1, 1, true) end
     if detail then GameTooltip:AddLine(detail, 0.85, 0.85, 0.85, true) end
     if card.mk == "best" and card.pv then
