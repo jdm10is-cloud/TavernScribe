@@ -778,7 +778,10 @@ function TS:PauseRun(reason, at)
     TS.Print("The tale of " .. tostring(run.dungeon) .. " is paused; come back within 30 minutes to carry it on, or within two hours and you'll be asked (/ts end tells it now).")
     self:WatchPaused()
     -- (0.43.1) A Tale Yet Untold: how does it end? (asked, never in combat; /ts pause pauses without asking)
-    if reason ~= "manual" and self.AskTaleUntold then self:AskTaleUntold() end
+    -- (0.43.6) not while the grace window is open: the company may be walking back in
+    if reason ~= "manual" and self.AskTaleUntold then
+        C_Timer.After(PAUSE_AUTO + 5, function() if TS.paused == run and not TS.run and not TS.resumeAsking then TS:AskTaleUntold() end end)
+    end
 end
 
 function TS:WatchPaused()
@@ -856,7 +859,9 @@ function TS:ConsiderResume()
     local e = self:ResumeEvidence(p)
     if e.elapsed > PAUSE_MAX then self:FinishPaused("paused too long"); return false end
     if e.elapsed <= PAUSE_AUTO then
-        if e.overlap >= 2 or (e.overlap == 1 and e.meter) then self:ResumeRun(); return true end
+        -- (0.43.6) same dungeon, back within the grace, and at least one companion from before (or nobody
+        -- here yet): carry on without asking. Only a wholly different company asks.
+        if e.overlap >= 1 or e.meter then self:ResumeRun(); return true end
         if e.present == 0 then
             -- alone so far: give the company a moment to gather
             self.resumeWaitSince = self.resumeWaitSince or TS.now()
@@ -864,6 +869,8 @@ function TS:ConsiderResume()
                 C_Timer.After(ALONE_WAIT, function() if self.paused == p and not self.run then self:ConsiderResume() end end)
                 return true
             end
+            -- (0.43.6) still alone after the wait: the company is slow to load, not gone. Carry on.
+            self:ResumeRun(); return true
         end
         self:AskResume(p, e); return true
     end
@@ -887,7 +894,8 @@ function TS:AskResume(p, e)
         StaticPopupDialogs.TAVERNSCRIBE_RESUME = {
             text = "Is this the same expedition through %s? You left %d minutes ago.",
             button1 = "Resume Expedition", button2 = "Begin Another Tale",
-            OnAccept = function() answer(true) end, OnCancel = function() answer(false) end,
+            OnAccept = function() answer(true) end, -- (0.43.6) a timed-out or displaced popup is not a "no": WoW calls OnCancel for those too, which used to seal the tale
+            OnCancel = function(_, reason) if reason == "timeout" or reason == "override" then answer(default) else answer(false) end end,
             timeout = 60, whileDead = true, hideOnEscape = true, preferredIndex = 3,
         }
         if StaticPopup_Show then StaticPopup_Show("TAVERNSCRIBE_RESUME", tostring(p.dungeon), minutes) end
