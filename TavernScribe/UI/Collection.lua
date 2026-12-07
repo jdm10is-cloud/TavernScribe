@@ -8,11 +8,11 @@ local state = { who = nil }
 local PER_ROW, GAP, SCALE = 4, 12, 1.3
 
 local TITLES = {
-    { name = "The Accident Prone", test = function(c) return (c.byId.floor or 0) >= 25 end, need = "25 Floor Inspector cards" },
-    { name = "The Fortunate", test = function(c) return c.shiny >= 10 end, need = "10 Shiny cards" },
-    { name = "The Collector", test = function(c) return c.unique >= 25 end, need = "25 different cards" },
-    { name = "The Myth", test = function(c) return c.legendary >= 5 end, need = "5 different Legendary cards" },
-    { name = "The Historian", test = function(c) return c.places >= 10 end, need = "cards from 10 places" },
+    { name = "The Accident Prone", test = function(c) return (c.byId.floor or 0) >= 25 end, prog = function(c) return math.min(c.byId.floor or 0, 25) .. " / 25 Floor Inspector cards" end },
+    { name = "The Fortunate", test = function(c) return c.shiny >= 10 end, prog = function(c) return math.min(c.shiny, 10) .. " / 10 Shiny cards" end },
+    { name = "The Collector", test = function(c) return c.unique >= 25 end, prog = function(c) return math.min(c.unique, 25) .. " / 25 different cards" end },
+    { name = "The Myth", test = function(c) return c.legendary >= 5 end, prog = function(c) return math.min(c.legendary, 5) .. " / 5 different Legendary cards" end },
+    { name = "The Historian", test = function(c) return c.places >= 10 end, prog = function(c) return math.min(c.places, 10) .. " / 10 places with cards" end },
 }
 
 -- (0.41) a card that can be earned on this client: those needing the closed combat log are dormant (their
@@ -441,10 +441,10 @@ local function refresh(p)
         "Secret cards found: " .. s.secret .. " of " .. secretTotal,
         "Places: " .. s.places,
         s.dormant > 0 and ("Older cards no longer earnable here: " .. s.dormant .. "\n") or "",
-        "|cffffd200Titles|r",
+        "|cffffd200Titles to earn|r",
     }
     for _, t in ipairs(TITLES) do
-        lines[#lines + 1] = (t.test(s) and ("|cff40ff40" .. t.name .. "|r") or ("|cff808080" .. t.name .. "|r  (" .. t.need .. ")"))
+        lines[#lines + 1] = (t.test(s) and ("|cff40ff40" .. t.name .. "|r") or ("|cff808080" .. t.name .. ": " .. t.prog(s) .. "|r"))
     end
     if name ~= TS.me and not TS.db.my[name] then
         lines[#lines + 1] = ""

@@ -413,7 +413,7 @@ SlashCmdList.TAVERNSCRIBE = function(msg)
         -- (0.43) the earlier repairs first, while they're pending; then 0.43-r3
         if not TS.db.repair2 then
             TS:ShowCopyBox("Repair (dry run)", TS:Repair2Report() .. "\n\nRepair " .. TS.REPAIR3_ID .. " (re-rating on the 0.43 steps) follows once these are applied (/ts repair apply does all, in order).")
-        else TS:ShowCopyBox("Repair (dry run)", TS:Repair3Report()) end
+        else TS:ShowCopyBox("Repair (dry run)", TS:Repair3Report() .. "\n\n" .. TS:Repair4Report()) end
     elseif msg == "repair apply" then
         -- (0.42) 0.41-r1 first where it's still pending, then 0.42-r2, then (0.43) 0.43-r3
         local n = TS:RepairApply()
@@ -423,11 +423,15 @@ SlashCmdList.TAVERNSCRIBE = function(msg)
             TS.Print(string.format("Repair 0.42-r2: %d unverified award(s) removed, %d re-rated, %d flag(s) cleared.", removed, rerated, flags))
         end
         local r3 = TS:Repair3Apply()
+        local r4 = TS.db.repair2 and TS:Repair4Apply() or (TS.db.repair3 and TS:Repair4Apply())
+        if r4 and r4 > 0 then TS.Print(string.format("Repair %s: %d Counterspeller card(s) raised on the Counterspell steps. /ts repair undo restores.", TS.REPAIR4_ID, r4)) end
         if r3 then TS.Print(string.format("Repair %s: %d award(s) re-rated on the 0.43 steps. /ts repair undo restores; /ts repair confirm makes it permanent.", TS.REPAIR3_ID, r3))
         elseif n == 0 and not removed then TS.Print("Nothing to repair.") end
     elseif msg == "repair undo" then
         -- the newest repair first: 0.43-r3, then 0.42-r2, and only then 0.41-r1
-        if TS.db.repair3Backup then
+        if TS.db.repair4Backup then
+            TS:Repair4Undo(); TS.Print("Repair " .. TS.REPAIR4_ID .. " undone. (Again to undo the earlier repairs.)")
+        elseif TS.db.repair3Backup then
             TS:Repair3Undo(); TS.Print("Repair " .. TS.REPAIR3_ID .. " undone. (Again to undo the earlier repairs.)")
         elseif TS.db.repair3Final or TS.db.repair2Final then TS.Print("The repairs were confirmed as permanent; there is nothing to undo.")
         elseif TS:Repair2Undo() then TS.Print("Repair 0.42-r2 undone. (Again to undo 0.41-r1.)")
@@ -438,6 +442,7 @@ SlashCmdList.TAVERNSCRIBE = function(msg)
     elseif msg == "repair confirm" then
         local n = TS.db.repair2 and not TS.db.repair2Final and TS:RepairConfirm()
         local r3 = TS:Repair3Confirm()
+        r3 = TS:Repair4Confirm() or r3
         if n or r3 then TS.Print("Repairs made permanent; the originals kept for undo were dropped" .. (n and (" (" .. n .. " run(s))") or "") .. ".")
         elseif TS.db.repair2Final then TS.Print("The repairs are already permanent.")
         else TS.Print("Apply the repair first (/ts repair, then /ts repair apply).") end

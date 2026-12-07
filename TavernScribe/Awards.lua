@@ -179,17 +179,21 @@ function TS.RarityOn(card, v, steps, level)
     end
     return q
 end
-function TS:Thresholds(card)
+-- (0.43.4) steps that differ by class: a Mage's Counterspell has a much longer cooldown than the other interrupts
+TS.CLASS_STEPS = { kicks = { MAGE = { 5, 10, 15, 20, 30 } } }
+function TS:Thresholds(card, class)
     local own = self.db.thresholds and self.db.thresholds[card]
-    return own or TS.TEST_THRESHOLDS[card]
+    if own then return own end
+    local cs = class and TS.CLASS_STEPS[card] and TS.CLASS_STEPS[card][class]
+    return cs or TS.TEST_THRESHOLDS[card]
 end
 -- the quality a card's number earns (nil: not a measured card, or the test thresholds are off; false: below the bar)
 function TS:TestQuality(c, run)
     if self.db.settings.testThresholds == false then return nil end
-    local steps = self:Thresholds(c.c)
+    local m = c.who ~= "group" and run.members[c.who]
+    local steps = self:Thresholds(c.c, m and m.class)
     if not steps or not c.v then return nil end
     local level = 60
-    local m = c.who ~= "group" and run.members[c.who]
     if m and m.level then level = m.level elseif run.members[self.me] then level = run.members[self.me].level or 60 end
     c.lvl = level
     local q = TS.RarityOn(c.c, c.v, steps, level)
@@ -320,8 +324,8 @@ function TS:ComputeAwardsInScope(run)
     -- (0.41) interrupts, cleanses and purges: everyone whose own number reaches the card's first step earns it
     -- (with the test thresholds off, a developer setting, only the leader above the old minimum)
     local stepsOn = self.db.settings.testThresholds ~= false
-    local function firstStep(cardId, level)
-        local steps = self:Thresholds(cardId)
+    local function firstStep(cardId, level, class)
+        local steps = self:Thresholds(cardId, class)
         if not steps or not steps[1] then return nil end
         return TS.StepsAt(cardId, steps, level)[1]
     end
@@ -331,7 +335,7 @@ function TS:ComputeAwardsInScope(run)
         if stepsOn then
             for name, m in pairs(run.members) do
                 local v = m.stats[stat] or 0
-                local need = firstStep(cardId, m.level)
+                local need = firstStep(cardId, m.level, m.class)
                 if need and v >= need and trust(run, name, trustStat) then out[#out + 1] = { name, v } end
             end
         else
@@ -583,7 +587,8 @@ function TS:ComputeAwardsInScope(run)
             if q then
                 c.q = q; c.tq = true
                 -- the steps it was judged by, kept with the award (later changes never alter it)
-                local steps = self:Thresholds(c.c) or {}
+                local hm = c.who ~= "group" and run.members[c.who]
+                local steps = self:Thresholds(c.c, hm and hm.class) or {}
                 c.tv = table.concat(steps, "/") .. "@L" .. tostring(c.lvl or "?")
             end
             kept[#kept + 1] = c

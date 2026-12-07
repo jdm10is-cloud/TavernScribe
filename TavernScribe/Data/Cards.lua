@@ -70,7 +70,7 @@ TS.CARDS = {
     -- (0.39) defensive cleanses: afflictions lifted from the company. Stripping the enemy's own magic is its own card
     dispels = { label = "Cleansed afflictions from the company", quality = 2, icon = I .. "Spell_Holy_DispelMagic", kind = "support",
         title = "Purifying Hand",
-        titles = { SHAMAN = "The Witch Doctor", PRIEST = "The Exorcist", PALADIN = "The Purifier", DRUID = "Nature's Remedy",
+        titles = { SHAMAN = "The Cure-All", PRIEST = "The Exorcist", PALADIN = "The Purifier", DRUID = "Nature's Remedy",
             MAGE = "The Curse Breaker", WARLOCK = "The Spell Eater" },
         quote = "Whatever it was, it's gone now.",
         quotes = { SHAMAN = "Poison, plague, whatever. The spirits take it all.", PRIEST = "Begone, foul magic. You too, disease.",

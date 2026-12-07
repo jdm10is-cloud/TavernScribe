@@ -915,3 +915,104 @@ function TS:Repair3Confirm()
     db.repair3Final = TS.now()
     return true
 end
+
+------------------------------------------------------------------------
+-- (0.43.4) Repair 0.43-r4: Counterspeller cards (Mage interrupts) re-rated on the Counterspell steps. RAISE ONLY:
+-- a card is never lowered, no card is made, no number, Shiny or tale changes. Apply, undo, confirm like the others.
+------------------------------------------------------------------------
+local REPAIR4_ID = "0.43-r4"
+TS.REPAIR4_ID = REPAIR4_ID
+
+function TS:Repair4Scan()
+    local db = self.db
+    local plan = { rerate = {} }
+    if db.repair4 then plan.done = db.repair4; return plan end
+    local function rerate(loc, obj, class, label)
+        if obj.c ~= "kicks" or class ~= "MAGE" or obj.uv or type(obj.tv) ~= "string" then return end
+        local steps = self:Thresholds("kicks", "MAGE")
+        local level = tonumber(obj.tv:match("@L(%d+)")) or tonumber(obj.lvl)
+        local v = obj.v or TS.StatNumber(obj)
+        if not level or not v then return end
+        local q = TS.RarityOn("kicks", v, steps, level)
+        if q > (obj.q or 0) then
+            plan.rerate[#plan.rerate + 1] = { loc = loc, obj = obj, label = label, v = v,
+                old = { q = obj.q, tv = obj.tv, rr = keepNil(obj.rr) },
+                new = { q = q, tv = stepsText(steps) .. "@L" .. level, rr = REPAIR4_ID } }
+        end
+    end
+    for id, run in pairs(db.runs or {}) do
+        for _, list in ipairs({ "cards", "recorded" }) do
+            for _, c in ipairs(run[list] or {}) do
+                local m = c.who and run.members and run.members[c.who]
+                rerate(runLoc(id, list, c), c, m and m.class, { run = run, card = c })
+            end
+        end
+    end
+    for pn, p in pairs(db.players or {}) do
+        for _, pc in ipairs(p.cards or {}) do
+            local run = pc.r and db.runs and db.runs[pc.r]
+            local m = run and run.members and run.members[pn]
+            rerate(copyLoc(pn, pc), pc, m and m.class, nil)
+        end
+    end
+    return plan
+end
+
+function TS:Repair4Report()
+    local plan = self:Repair4Scan()
+    if plan.done then
+        return "Repair " .. REPAIR4_ID .. " is already applied" .. (self.db.repair4Final and " and confirmed (permanent)." or ". /ts repair undo restores; /ts repair confirm makes it permanent.")
+    end
+    local L = { "TavernScribe repair " .. REPAIR4_ID .. " (dry run). Nothing has been changed.", "",
+        "Counterspeller cards re-rated on the Counterspell steps (raise only; no card is ever lowered):" }
+    local n = 0
+    for _, rr in ipairs(plan.rerate) do
+        if rr.label then
+            n = n + 1
+            L[#L + 1] = string.format("   %s \"%s\" (%s): %s -> %s", TS.short(rr.label.card.who), tostring(rr.label.card.st), when(rr.label.run), qname(rr.old.q), qname(rr.new.q))
+        end
+    end
+    if n == 0 then L[#L + 1] = "   no rarity changes" end
+    L[#L + 1] = ""
+    L[#L + 1] = "No tale is rewritten; no number changes; no Shiny is added or taken away."
+    L[#L + 1] = "To make these changes: /ts repair apply"
+    return table.concat(L, "\n")
+end
+
+function TS:Repair4Apply()
+    local plan = self:Repair4Scan()
+    if plan.done then return nil end
+    local db = self.db
+    local bk = { id = REPAIR4_ID, at = TS.now(), patches = {} }
+    for _, rr in ipairs(plan.rerate) do
+        bk.patches[#bk.patches + 1] = { loc = rr.loc, old = rr.old }
+        for k, v in pairs(rr.new) do rr.obj[k] = v end
+    end
+    db.repair4, db.repair4Backup = REPAIR4_ID, bk
+    db.repairLog = db.repairLog or {}
+    db.repairLog[#db.repairLog + 1] = { id = REPAIR4_ID, at = TS.now(), rerated = #plan.rerate }
+    self:Fire("TALES_CHANGED")
+    return #plan.rerate
+end
+
+function TS:Repair4Undo()
+    local db = self.db
+    local bk = db.repair4Backup
+    if not bk then return nil end
+    for i = #bk.patches, 1, -1 do
+        local pt = bk.patches[i]
+        local obj = pt.loc and self:RepairFind(pt.loc)
+        if obj then for k, v in pairs(pt.old) do if v == NIL then obj[k] = nil else obj[k] = v end end end
+    end
+    db.repair4, db.repair4Backup = nil, nil
+    self:Fire("TALES_CHANGED")
+    return true
+end
+
+function TS:Repair4Confirm()
+    local db = self.db
+    if not db.repair4 then return nil end
+    db.repair4Backup = nil
+    db.repair4Final = TS.now()
+    return true
+end
