@@ -546,7 +546,10 @@ function UI.SetCard(f, card, holder, info, count, copies)
         if w and boss then statText = "Wiped " .. (WORDS[w] or (w .. " times")) .. ", then won\n|cffffd200" .. boss .. "|r" end
     end
     f.stat:SetText(statText)
-    f.fullQuote = "\"" .. TS:CardQuote(def, class, holder ~= "group" and TS.first(holder) or nil) .. "\""
+    local qRun = card.r and TS.db and TS.db.runs and TS.db.runs[card.r]
+    local qm = qRun and holder and qRun.members and qRun.members[holder]
+    local qSpells = qm and qm.stats and (qm.stats.dmgSpells or qm.stats.dmgBy)
+    f.fullQuote = "\"" .. TS:CardQuote(def, class, holder ~= "group" and TS.first(holder) or nil, qSpells) .. "\""
     f.quote:SetText(f.fullQuote)
     f.quote:SetTextColor(0.85, 0.80, 0.70)
     -- the title, the description, the result and the quote should each say something different: a description

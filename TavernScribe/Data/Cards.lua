@@ -46,7 +46,17 @@ TS.CARDS = {
             WARRIOR = "Steel, and plenty of it.", MAGE = "The solution was more fire.", WARLOCK = "The darkness pays its debts.",
             HUNTER = "A thousand arrows, give or take.", ROGUE = "Death by a thousand cuts.", DRUID = "Nature's wrath, delivered.",
             PALADIN = "Justice, in hammer-shaped portions.", SHAMAN = "The storm answered.", PRIEST = "The shadows did the work.",
-        } },
+        },
+        -- (0.43.5) one class, several themes: the quote follows the school of the spells that did the damage
+        -- (quotesBy[class][school]); with no spell data, or no clear school, the class's neutral line is used
+        quotesBy = {
+            MAGE = { fire = "The solution was more fire.", frost = "Everything in the room cooled, then shattered.", arcane = "Raw magic, and not a spell to spare." },
+            PRIEST = { shadow = "The shadows did the work.", holy = "The Light was not gentle." },
+            SHAMAN = { nature = "The storm answered.", fire = "The earth itself was set alight.", frost = "A cold snap, with intent." },
+            WARLOCK = { shadow = "The darkness pays its debts.", fire = "Everything burned that could burn." },
+        },
+        quotesNeutral = { MAGE = "Nothing in the room was left standing.", PRIEST = "The room was left in no state to argue.",
+            SHAMAN = "The elements did the rest.", WARLOCK = "The debt was collected in full." } },
     healing = { label = "Most healing", quality = 2, icon = I .. "Spell_Holy_FlashHeal", kind = "support",
         title = "Head Nurse",
         titles = { PRIEST = "Head Nurse", DRUID = "Tree Hugger", SHAMAN = "Totem Doctor", PALADIN = "Light Bulb" },
@@ -245,8 +255,44 @@ end
 function TS:CardTitle(card, class)
     return (card.titles and class and card.titles[class]) or card.title or card.label
 end
-function TS:CardQuote(card, class, name)
-    local q = (card.quotes and class and card.quotes[class]) or card.quote or ""
+-- (0.43.5) the school a spell belongs to, by name, for the classes with more than one theme
+local SCHOOL_WORDS = {
+    MAGE = { frost = { "frost", "blizzard", "cone of cold", "ice ", "frozen" }, fire = { "fire", "flame", "scorch", "pyroblast", "blast wave", "dragon", "living bomb" },
+        arcane = { "arcane" } },
+    PRIEST = { shadow = { "shadow", "mind blast", "mind flay", "vampiric", "devouring" }, holy = { "smite", "holy", "penance" } },
+    SHAMAN = { nature = { "lightning", "earth shock", "nature" }, fire = { "flame shock", "fire", "searing", "magma" }, frost = { "frost" } },
+    WARLOCK = { shadow = { "shadow", "corruption", "agony", "drain", "curse of", "siphon", "unstable" }, fire = { "immolate", "conflagrate", "searing pain", "soul fire", "fire", "hellfire", "rain of fire" } },
+}
+-- the school most of the damage came from (a list of spell -> damage), or nil when there is no clear one
+function TS.DamageSchool(class, spells)
+    local words = SCHOOL_WORDS[class]
+    if not words or type(spells) ~= "table" then return nil end
+    local sums, total = {}, 0
+    for spell, v in pairs(spells) do
+        if type(v) == "number" and v > 0 then
+            total = total + v
+            local s = tostring(spell):lower() .. " "
+            for school, list in pairs(words) do
+                local hit
+                for _, w in ipairs(list) do if s:find(w, 1, true) then hit = true; break end end
+                if hit then sums[school] = (sums[school] or 0) + v; break end
+            end
+        end
+    end
+    local best, bv, second = nil, 0, 0
+    for school, v in pairs(sums) do
+        if v > bv then second = bv; best, bv = school, v elseif v > second then second = v end
+    end
+    if best and total > 0 and bv / total >= 0.4 and bv > second then return best end
+    return nil
+end
+function TS:CardQuote(card, class, name, spells)
+    local q
+    if card.quotesBy and class and card.quotesBy[class] then
+        local school = TS.DamageSchool(class, spells)
+        q = (school and card.quotesBy[class][school]) or (card.quotesNeutral and card.quotesNeutral[class])
+    end
+    q = q or (card.quotes and class and card.quotes[class]) or card.quote or ""
     return (q:gsub("{name}", name or "they"))
 end
 
