@@ -41,9 +41,13 @@ function TS:CollectionStats(cards)
 end
 
 local function people()
-    local list, seen = {}, {}
-    for name in pairs(TS.db.my) do
-        if not seen[name] then seen[name] = true; list[#list + 1] = { text = TS.short(name) .. " (you)", value = name } end
+    -- (0.44.3) your characters pinned on top: the one you're playing first, then your others A-Z
+    local list, seen, mine = {}, {}, {}
+    for name in pairs(TS.db.my) do if name ~= TS.me then mine[#mine + 1] = name end end
+    table.sort(mine)
+    if TS.me and TS.db.my[TS.me] then table.insert(mine, 1, TS.me) end
+    for _, name in ipairs(mine) do
+        if not seen[name] then seen[name] = true; list[#list + 1] = { text = TS.short(name) .. " (you)", value = name, pinned = true } end
     end
     local others = {}
     for name, p in pairs(TS.db.players) do

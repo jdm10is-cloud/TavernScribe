@@ -74,17 +74,175 @@ function UI.Check(parent, label, get, set, tooltip)
     return c
 end
 
+------------------------------------------------------------------------
+-- 0.44.3 Long dropdown lists: a small themed list (at most UI.MENU_MAX_ROWS rows) that scrolls with the
+-- mouse wheel, shows a slim scrollbar, has a filter box, and opens below its button (above when there's no room).
+-- Short lists keep the game's own dropdown menu.
+------------------------------------------------------------------------
+UI.MENU_MAX_ROWS = 12
+local MENU_ROW_H, MENU_PAD, MENU_FILTER_H = 18, 6, 22
+local listMenu
+
+local function plainText(s) return ((s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
+local function menuFrame()
+    if listMenu then return listMenu end
+    local blocker = CreateFrame("Button", nil, UIParent)          -- a click anywhere else closes the list
+    blocker:SetAllPoints(UIParent)
+    blocker:SetFrameStrata("FULLSCREEN_DIALOG"); blocker:SetFrameLevel(1)
+    if blocker.RegisterForClicks then blocker:RegisterForClicks("AnyUp") end
+    blocker:Hide()
+    local m = UI.Panel(UIParent, 0.97)
+    _G.TavernScribeListMenu = m
+    if UISpecialFrames then table.insert(UISpecialFrames, "TavernScribeListMenu") end   -- Escape closes it
+    m:SetFrameStrata("FULLSCREEN_DIALOG"); m:SetFrameLevel(20)
+    m:SetClampedToScreen(true)
+    m:EnableMouse(true); m:EnableMouseWheel(true)
+    m.blocker = blocker
+    blocker:SetScript("OnClick", function() m:Hide() end)
+    m:SetScript("OnHide", function(self) self.blocker:Hide(); self.owner = nil; if self.filter then self.filter:ClearFocus() end end)
+    m:SetScript("OnMouseWheel", function(self, delta) self:ScrollBy(-delta * 2) end)
+    m.filter = UI.Search(m, 100, function(text) if m.filterText ~= text then m.filterText = text; m.offset = 0; m:Update() end end)
+    m.filter:SetPoint("TOPLEFT", MENU_PAD + 4, -MENU_PAD); m.filter:SetPoint("TOPRIGHT", -MENU_PAD, -MENU_PAD)
+    m.filter:SetHeight(20)
+    m.filter:SetScript("OnEscapePressed", function() m:Hide() end)
+    m.filter:SetScript("OnEnterPressed", function() local first = m.shown[1]; if first then m:Pick(first) end end)
+    m.track = m:CreateTexture(nil, "ARTWORK"); m.track:SetWidth(3); m.track:SetColorTexture(1, 1, 1, 0.08)
+    m.thumb = m:CreateTexture(nil, "OVERLAY"); m.thumb:SetWidth(3)
+    m.rows = {}
+    for i = 1, UI.MENU_MAX_ROWS do
+        local r = CreateFrame("Button", nil, m)
+        r:SetHeight(MENU_ROW_H)
+        r.sel = r:CreateTexture(nil, "BACKGROUND"); r.sel:SetAllPoints()
+        r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints()
+        r.text = UI.Font(r, "GameFontHighlightSmall", "", "LEFT")
+        r.text:SetPoint("LEFT", 8, 0); r.text:SetPoint("RIGHT", -6, 0); r.text:SetWordWrap(false)
+        r.div = r:CreateTexture(nil, "ARTWORK"); r.div:SetHeight(1)
+        r.div:SetPoint("BOTTOMLEFT", 6, 0); r.div:SetPoint("BOTTOMRIGHT", -6, 0)
+        r:SetScript("OnClick", function(self) if self.opt then m:Pick(self.opt) end end)
+        m.rows[i] = r
+    end
+    function m:ScrollBy(n)
+        local maxOff = math.max(0, #self.shown - self.visible)
+        self.offset = math.max(0, math.min(maxOff, (self.offset or 0) + n))
+        self:Update()
+    end
+    function m:Pick(opt)
+        local set = self.setValue
+        self:Hide()
+        if set then set(opt.value) end
+    end
+    function m:Update()
+        local q = (self.filterText or ""):lower()
+        self.shown = {}
+        for _, opt in ipairs(self.opts or {}) do
+            if q == "" or plainText(opt.text):lower():find(q, 1, true) then self.shown[#self.shown + 1] = opt end
+        end
+        local maxOff = math.max(0, #self.shown - self.visible)
+        self.offset = math.max(0, math.min(maxOff, self.offset or 0))
+        local a, cur = UI.accentColor or UI.GOLD, self.getValue and self.getValue()
+        local top = self.useFilter and (MENU_PAD + MENU_FILTER_H) or MENU_PAD
+        for i, r in ipairs(self.rows) do
+            local opt = i <= self.visible and self.shown[i + self.offset]
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", MENU_PAD, -(top + (i - 1) * MENU_ROW_H))
+            r:SetPoint("RIGHT", self, "RIGHT", -(MENU_PAD + 6), 0)
+            r.opt = opt or nil
+            if opt then
+                r.text:SetText(opt.text)
+                local c = opt.pinned and UI.GOLD or UI.INK
+                r.text:SetTextColor(c[1], c[2], c[3])
+                r.sel:SetColorTexture(a[1], a[2], a[3], 0.22); r.sel:SetShown(opt.value == cur)
+                r.hl:SetColorTexture(a[1], a[2], a[3], 0.12)
+                local nxt = self.shown[i + self.offset + 1]
+                r.div:SetColorTexture(a[1], a[2], a[3], 0.35)
+                r.div:SetShown(opt.pinned and nxt ~= nil and not nxt.pinned and true or false)
+                r:Show()
+            else
+                r:Hide()
+            end
+        end
+        local n = #self.shown
+        local trackH = self.visible * MENU_ROW_H
+        self.track:ClearAllPoints(); self.track:SetPoint("TOPRIGHT", -MENU_PAD, -top); self.track:SetHeight(trackH)
+        if n > self.visible then
+            local th = math.max(12, trackH * self.visible / n)
+            self.thumb:ClearAllPoints()
+            self.thumb:SetPoint("TOPRIGHT", -MENU_PAD, -(top + (trackH - th) * self.offset / (n - self.visible)))
+            self.thumb:SetHeight(th); self.thumb:SetColorTexture(a[1], a[2], a[3], 0.8)
+            self.track:Show(); self.thumb:Show()
+        else
+            self.track:Hide(); self.thumb:Hide()
+        end
+    end
+    listMenu = m
+    m:Hide()
+    return m
+end
+
+-- Opens the themed scrolling list for a dropdown button; clicking the same button again closes it.
+function UI.ListMenu(owner, opts, getValue, setValue)
+    local m = menuFrame()
+    if m:IsShown() and m.owner == owner then m:Hide(); return m end
+    m:Hide()
+    m.owner, m.opts, m.getValue, m.setValue = owner, opts or {}, getValue, setValue
+    m.useFilter = #m.opts > UI.MENU_MAX_ROWS
+    m.filterText = ""
+    m.filter:SetText(""); m.filter:SetShown(m.useFilter)
+    -- room below or above the button, in this list's own units (works at any UI scale)
+    local s, os = m:GetEffectiveScale() or 1, owner.GetEffectiveScale and owner:GetEffectiveScale() or 1
+    local bottom, topY = owner.GetBottom and owner:GetBottom(), owner.GetTop and owner:GetTop()
+    local screenH = UIParent:GetHeight()
+    local chrome = 2 * MENU_PAD + (m.useFilter and MENU_FILTER_H or 0)
+    local below, above
+    if bottom and topY and screenH and screenH > 0 then
+        below = bottom * os / s - 4
+        above = screenH - topY * os / s - 4
+    end
+    local room = below and math.max(below, above) or math.huge
+    m.visible = math.max(1, math.min(#m.opts, UI.MENU_MAX_ROWS, math.floor((room - chrome) / MENU_ROW_H)))
+    local h = chrome + m.visible * MENU_ROW_H
+    m:SetSize(math.max(owner.GetWidth and owner:GetWidth() or 0, 180), h)
+    m:ClearAllPoints()
+    if below and below < h and above > below then
+        m:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, 2); m.opensUp = true
+    else
+        m:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2); m.opensUp = false
+    end
+    -- start with the current choice in view
+    local cur, idx = getValue and getValue(), 1
+    for i, opt in ipairs(m.opts) do if opt.value == cur then idx = i; break end end
+    m.offset = math.max(0, idx - m.visible)
+    m:Update()
+    m.blocker:Show(); m:Show()
+    if m.useFilter and m.filter.SetFocus then m.filter:SetFocus() end
+    return m
+end
+
 function UI.Dropdown(parent, width, options, getValue, setValue, defaultText)
     local ok, dd = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
     if ok and dd and dd.SetupMenu then
         dd:SetWidth(width)
         if dd.SetDefaultText then dd:SetDefaultText(defaultText or "Select") end
         dd:SetupMenu(function(_, root)
-            for _, opt in ipairs(options()) do
+            local opts = options()
+            for _, opt in ipairs(opts) do
                 root:CreateRadio(opt.text, function() return getValue() == opt.value end, function() setValue(opt.value) end, opt.value)
             end
+            -- safety net if the game's menu ever opens for a long list: cap it and let it scroll
+            if #opts > UI.MENU_MAX_ROWS and root.SetScrollMode then pcall(root.SetScrollMode, root, UI.MENU_MAX_ROWS * 20) end
         end)
         function dd:Refresh() if self.GenerateMenu then self:GenerateMenu() end end
+        -- long lists open the themed scrolling list instead of the game's full-height menu
+        local openMenu = dd.OpenMenu
+        dd.OpenMenu = function(self, ...)
+            local opts = options()
+            if #opts > UI.MENU_MAX_ROWS then
+                return UI.ListMenu(self, opts, getValue, function(v) setValue(v); if self.Refresh then self:Refresh() end end)
+            end
+            if openMenu then return openMenu(self, ...) end
+        end
+        dd:HookScript("OnHide", function(self) if listMenu and listMenu.owner == self then listMenu:Hide() end end)
         return dd
     end
     local b = UI.Button(parent, defaultText or "Select", width, 22)
