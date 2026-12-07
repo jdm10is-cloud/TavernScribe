@@ -162,6 +162,22 @@ function TS:CardBack(card, holder)
             out.rowsTitle = "Afflictions cleansed"
             for _, pr in ipairs(sortedPairs(cleanse)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end
         end
+        -- (0.44.8) why the meter's Dispels can read higher than the card: removals whose name isn't known to be a
+        -- foe's enchantment or an ally's affliction are counted by the meter but on neither card. Named, never counted.
+        local uBy = s.unknownDispelBy
+        if not uBy and s.dispelBy and TS.DispelSplit then uBy = select(5, TS.DispelSplit(s.dispelBy)) end
+        local nu, names = 0, {}
+        for _, pr in ipairs(sortedPairs(uBy)) do nu = nu + pr[2]; names[#names + 1] = pr[1] .. " " .. pr[2] end
+        if nu > 0 then
+            out.facts[#out.facts + 1] = "|cff9a9a9a+" .. nu .. " more on the meter's Dispels, not sorted: " .. table.concat(names, ", ", 1, math.min(3, #names)) .. (#names > 3 and ", ..." or "") .. "|r"
+        end
+        -- (0.44.8) a cleansing totem's removals: Blizzard's meter doesn't credit them to the shaman, so they come only
+        -- from the combat log (when the game shares it) and are listed apart, never added to the card's number
+        local tc = 0
+        for _, n in pairs(s.totemCleanseBy or {}) do tc = tc + n end
+        if card.c ~= "purge" and tc > 0 then
+            out.facts[#out.facts + 1] = "|cff9a9a9aTotems also cleansed " .. tc .. " (not on the meter, not in the number)|r"
+        end
     elseif card.c == "repair" then
         -- (0.40) the wear first, then the bill: only a bill that belongs to this expedition alone
         local s = m and m.stats or {}

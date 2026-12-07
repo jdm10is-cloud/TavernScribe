@@ -440,7 +440,7 @@ local pendingSummary
 
 function TS:MyRunCards(run)
     local out = {}
-    for _, c in ipairs(run.cards or {}) do
+    for _, c in ipairs(self:VisibleCards(run.cards, nil, run)) do
         if c.who == self.me then out[#out + 1] = c end
     end
     return out

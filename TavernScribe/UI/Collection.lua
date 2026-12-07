@@ -337,7 +337,7 @@ local function refresh(p)
         b:SetSelected(on)
     end
     local cards = {}
-    for _, c in ipairs(pl.cards or {}) do cards[#cards + 1] = c end
+    for _, c in ipairs(TS:VisibleCards(pl.cards, name)) do cards[#cards + 1] = c end   -- (0.44.8) a combo's parts hidden
     for _, f in ipairs(p.cardFrames) do f:Hide() end
     -- one card per family: the best one drawn (highest rarity, then the best result, a Shiny one if there is
     -- one with the same), with every award behind it

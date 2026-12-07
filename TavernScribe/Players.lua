@@ -250,7 +250,7 @@ function TS:ReputationText(name, short)
     for i = #(p.cards or {}), 1, -1 do
         local c = p.cards[i]
         local def = TS.CARDS[c.c]
-        if def and not seen[c.c] and #cards < (short and 2 or 3) then
+        if def and not seen[c.c] and #cards < (short and 2 or 3) and not (self.CardSuperseded and self:CardSuperseded(c, name)) then
             seen[c.c] = true
             cards[#cards + 1] = TS.QUALITY[c.q or def.quality].hex .. TS:CardTitle(def, p.class) .. "|r"
         end

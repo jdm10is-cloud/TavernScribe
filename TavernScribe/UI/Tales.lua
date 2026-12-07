@@ -73,7 +73,7 @@ function TS:TaleText(run)
         if p:find("^~ ") then p = "*" .. p:sub(3) .. "*" end
         out[#out + 1] = p; out[#out + 1] = ""
     end
-    for _, c in ipairs(run.cards or {}) do
+    for _, c in ipairs(TS:VisibleCards(run.cards, nil, run)) do
         local def = TS.CARDS[c.c]
         local m = run.members[c.who]
         if def then
@@ -299,6 +299,51 @@ function TS:DrawTale(p, run, s)
     p.bodyFrame:SetHeight(math.max(10, y + 10))
 end
 
+-- (0.44.8) The tale list's rows are laid out by width, so nothing overlaps at any list width, UI scale, title, name
+-- or dungeon length: the dungeon · date line ends before "you were there", which ends before the +/- button, and a
+-- member's name ends before "(you)", which ends before Cards. Longer text is cut with "..." instead of running over.
+UI.TALE_ROW_W = 264   -- the list's row width (290 panel - insets - scroll bar), when the row can't say yet
+local function rowWidth(w) return (type(w) == "number" and w > 100) and w or UI.TALE_ROW_W end
+function TS.TaleRowLayout(rowW, thereW)
+    rowW = rowWidth(rowW)
+    local arrowL = rowW - 6 - 12              -- the +/- button: 12 wide, 6 from the edge
+    local thereR = arrowL - 4                 -- "you were there" ends 4 before it
+    local subL = 36
+    -- narrow rows: the dungeon line keeps at least half the room (up to 60); "you were there" is cut with "..."
+    local room = thereR - subL - 8
+    if thereW and thereW > 0 then thereW = math.max(0, math.min(thereW, room - math.min(60, math.floor(room / 2)))) end
+    local thereL = (thereW and thereW > 0) and (thereR - thereW) or nil
+    local subR = (thereL and thereL - 8) or (arrowL - 4)
+    return { rowW = rowW, arrowL = arrowL, thereR = thereR, thereL = thereL, thereW = thereW, subL = subL, subW = math.max(0, subR - subL) }
+end
+function TS.TaleMemberLayout(rowW, youW)
+    rowW = rowWidth(rowW)
+    local cardsL = rowW - 6 - 46              -- the Cards button
+    local youR = cardsL - 6
+    local nameL = 40
+    local room = youR - nameL - 4
+    if youW and youW > 0 then youW = math.max(0, math.min(youW, room - math.min(60, math.floor(room / 2)))) end
+    local youL = (youW and youW > 0) and (youR - youW) or nil
+    local nameR = (youL and youL - 4) or (cardsL - 6)
+    return { rowW = rowW, cardsL = cardsL, youR = youR, youL = youL, youW = youW, nameL = nameL, nameW = math.max(0, nameR - nameL) }
+end
+-- the dungeon · date line: a touch larger and warmer than before (dungeon in parchment gold, the date lighter),
+-- still below the title (12, gold-yellow)
+UI.TALE_SUB_DUNGEON, UI.TALE_SUB_DATE = "|cffd9c08c", "|cffc9c2b4"
+function TS.TaleSubText(run)
+    return UI.TALE_SUB_DUNGEON .. (run.dungeon or "?") .. "|r |cff8a8478·|r " .. UI.TALE_SUB_DATE .. date("%b %d", run.stop or run.start or 0) .. "|r"
+end
+local function taleSubFont()
+    if UI.taleSubFont or not CreateFont then return UI.taleSubFont end
+    local f = CreateFont("TavernScribeTaleSubFont")
+    if f.CopyFontObject and GameFontHighlightSmall then f:CopyFontObject(GameFontHighlightSmall) end
+    local path, size, flags
+    if f.GetFont then path, size, flags = f:GetFont() end
+    if f.SetFont and path then f:SetFont(path, (size or 10) + 1, flags or "") end
+    UI.taleSubFont = f
+    return f
+end
+
 local function build(p)
     p.filter = UI.Dropdown(p, 160, function() return FILTERS end, function() return state.filter end, function(v)
         state.filter = v; TS:RefreshUI()
@@ -329,21 +374,40 @@ local function build(p)
     p.list = UI.List(left, 40, function(row, d)
         if not row.tsMember then
             row.tsMember = UI.Font(row, "GameFontHighlightSmall", "", "LEFT")
-            row.tsMember:SetPoint("LEFT", 40, 0); row.tsMember:SetPoint("RIGHT", -58, 0); row.tsMember:SetWordWrap(false)
+            row.tsMember:SetPoint("LEFT", 40, 0); row.tsMember:SetWordWrap(false)
             row.tsCards = UI.Button(row, "Cards", 46, 18, function(self) if self.who then TS:ShowCards(self.who) end end)
             row.tsCards:SetPoint("RIGHT", -6, 0)
             row.tsArrow = row:CreateTexture(nil, "OVERLAY")
             row.tsArrow:SetSize(12, 12); row.tsArrow:SetPoint("BOTTOMRIGHT", -6, 5)
+            -- (0.44.8) "(you)" is its own label, just left of Cards, so a long name is cut before it, never over it
+            row.tsYou = UI.Font(row, "GameFontDisableSmall", "", "RIGHT")
+            row.tsYou:SetPoint("RIGHT", row.tsCards, "LEFT", -6, 0)
+            row.tsYou:SetWordWrap(false)
+            -- "you were there", right of the dungeon line and left of the +/- button
+            row.tsThere = UI.Font(row, "GameFontDisableSmall", "", "RIGHT")
+            row.tsThere:SetPoint("BOTTOMRIGHT", -22, 5)
+            row.tsThere:SetWordWrap(false)
+            -- the dungeon line has a left edge and a width only (set below), so it can't run under what's right of it
+            row.sub:ClearAllPoints(); row.sub:SetPoint("BOTTOMLEFT", 36, 4)
+            local sf = taleSubFont()
+            if sf and row.sub.SetFontObject then row.sub:SetFontObject(sf) end
+            row.tsSubFont = sf
         end
         local member = d.member ~= nil
         row.tsMember:SetShown(member); row.tsCards:SetShown(member); row.tsArrow:SetShown(not member)
         row.icon:SetShown(not member); row.text:SetShown(not member); row.sub:SetShown(not member)
-        if row.tsThere and member then row.tsThere:Hide() end
+        if member then row.tsThere:Hide() else row.tsYou:Hide() end
         if member then
             local info = d.run.members and d.run.members[d.member]
             local cls = type(info) == "table" and info.class or nil
-            row.tsMember:SetText((cls and TS.ClassColor(cls) or "|cffe6dcc8") .. TS.short(d.member) .. "|r"
-                .. (d.member == TS.me and "  |cff808080(you)|r" or ""))
+            row.tsMember:SetText((cls and TS.ClassColor(cls) or "|cffe6dcc8") .. TS.short(d.member) .. "|r")
+            local me = d.member == TS.me
+            row.tsYou:SetText(me and "|cff9a9a9a(you)|r" or "")
+            row.tsYou:SetShown(me)
+            local L = TS.TaleMemberLayout(row:GetWidth(), me and (row.tsYou:GetStringWidth() or 0) or 0)
+            row.tsMember:SetWidth(L.nameW)
+            if me then row.tsYou:SetWidth(L.youW or 0) end
+            row.tsLayout = L
             row.tsCards.who = d.member
             row.onEnter = function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(TS.short(d.member))
@@ -355,15 +419,21 @@ local function build(p)
         local s = TS:Story(run)
         row.icon:SetTexture(run.kind == "guild" and "Interface\\Icons\\INV_Misc_Book_09" or "Interface\\Icons\\INV_Misc_Book_07")
         row.text:SetText("|cffffd200" .. s.title .. "|r")
-        row.sub:SetText(string.format("%s · %s", run.dungeon or "?", date("%b %d", run.stop or run.start or 0)))
+        row.sub:SetText(TS.TaleSubText(run))
         -- (0.44.6) in the wider lists, a tale you took part in says so
-        if not row.tsThere then
-            row.tsThere = UI.Font(row, "GameFontDisableSmall", "", "RIGHT")
-            row.tsThere:SetPoint("BOTTOMRIGHT", -22, 5)
-        end
-        row.tsThere:SetShown(state.filter ~= "mine" and TS:TookPart(run) == true)
-        row.tsThere:SetText("|cff9ac77ayou were there|r")
+        local there = state.filter ~= "mine" and TS:TookPart(run) == true
+        row.tsThere:SetText(there and "|cff9ac77ayou were there|r" or "")
+        row.tsThere:SetShown(there)
+        local L = TS.TaleRowLayout(row:GetWidth(), there and (row.tsThere:GetStringWidth() or 0) or 0)
+        row.sub:SetWidth(L.subW)
+        if there then row.tsThere:SetWidth(L.thereW or 0) end
+        row.tsLayout = L
         if TS:NeedsMyVote(run) then row.right:SetText(TS:IsVotePending(run) and "|cffff9933Vote pending|r" or "|cffff9933vote|r") end
+        -- (0.44.8) the title ends before the vote note at the top right (cut with "..." when long)
+        local rw = (row.right:GetText() or "") ~= "" and (row.right:GetStringWidth() or 0) or 0
+        L.titleW = math.max(40, L.rowW - 6 - (rw > 0 and rw + 6 or 0) - 36)
+        row.text:ClearAllPoints(); row.text:SetPoint("TOPLEFT", 36, -4)
+        row.text:SetWidth(L.titleW)
         row.tsArrow:SetTexture(state.expanded == run.id and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
     end, function(d)
         if d.member then TS:ShowAdventurer(d.member); return end
@@ -679,7 +749,7 @@ local function refresh(p)
     local s = TS:Story(run)
     TS:DrawTale(p, run, s)
     if p.cardRun ~= run.id then p.cardRun, p.cardPage = run.id, 1 end
-    local list = run.cards or {}
+    local list = TS:VisibleCards(run.cards, nil, run)   -- (0.44.8) a combo's parts hidden (saved data untouched)
     local step = UI.CARD_W * scale + 8
     local width = (p.right:GetWidth() or 600) - 28
     local perPage = math.max(1, math.floor(width / step))

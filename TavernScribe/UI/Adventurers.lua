@@ -188,7 +188,7 @@ local function setupRow(row, d)
     local shared = (d.runs > 0 and (d.runs .. (d.runs == 1 and " run" or " runs") .. " together" .. (road and (" · " .. road) or "")))
         or road or "seen in a group, nothing shared yet"
     row.sub:SetText((spec ~= "" and (spec .. " · ") or "") .. shared
-        .. (#(pl.cards or {}) > 0 and d.runs > 0 and not road and (" · " .. #pl.cards .. (#pl.cards == 1 and " card" or " cards")) or ""))
+        .. (TS:AdventurerCardCount(d.name) > 0 and d.runs > 0 and not road and (" · " .. TS:AdventurerCardCount(d.name) .. (TS:AdventurerCardCount(d.name) == 1 and " card" or " cards")) or ""))
     row.line3:SetText(verdictLine(d.name, pl))
     -- the right side shows what the list is sorted by
     local right = ""
@@ -572,8 +572,9 @@ local function renderProfile(p, name, pl, w)
             x = x + tw + 4
         end
         y = y + 17
-        local more = #(pl.cards or {}) - #deeds
-        addLink(p, "|cff66bbff" .. (more > 0 and ("All their cards (" .. #(pl.cards or {}) .. ")") or "Open their cards") .. "|r", 0, y, nil,
+        local nAll = TS:AdventurerCardCount(name)   -- (0.44.8) the same count as the Cards tile
+        local more = nAll - #deeds
+        addLink(p, "|cff66bbff" .. (more > 0 and ("All their cards (" .. nAll .. ")") or "Open their cards") .. "|r", 0, y, nil,
             function() TS:ShowCards(name) end)
         y = y + 18
     end

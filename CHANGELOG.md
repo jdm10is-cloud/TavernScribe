@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.44.8
+
+- Blessed Are the Clean now replaces The Cure-All and Power Stripped Away for the same person in the same run. New runs award only the combo. Old tales still keep the stored cards but no longer show them, so tales, card strips, profiles, Deeds, the Collection, reputation and the vote popup all count the same way.
+- The dispel card backs explain the gap with the meter. Blizzard's Dispels number counts every removal, but a card counts only the auras it can sort as an enemy buff stripped or an ally harm cleansed. Unsorted names are now listed ("+N more on the meter's Dispels, not sorted").
+- Totem cleanses: Blizzard's meter doesn't credit totems. When the combat log is available, cleanses by a totem we saw a member summon are listed on the back ("Totems also cleansed N"). They are never added to the card number.
+- The Shocker: the base steps are now 10/20/35/55/80 (was 10/20/30/40/60). In runs longer than 60 minutes, steps 2 to 5 scale with run length (minutes/60, capped at 3×). Cards already awarded keep their stored rarity.
+- Tales list: "(you)" and "You were there" have their own space and no longer overlap the name, Cards button or dungeon line. The dungeon is now in soft gold and the date lighter, one font size up.
 ## 0.44.7
 - Adventurers profile, the numbers: four tiles, each explained on hover, all worked out from the same stored runs as Dungeons Delved Together, so they agree. Runs recorded (every run this chronicle holds with them in it), With you (the ones you were in), Guild runs (the ones recorded as a guild run of your guild: 3+ guild members in a dungeon, or 3+ and at least half a raid, decided when the run ended), Cards (every card award, shared ones included; the hover says how many were shared). Before, "Guild runs" only counted runs where that person was *not* in the recorder's guild, so a guildmate always read 0.
 - Cards tile is clickable: it opens their cards, with the category, rarity and Shiny filters cleared so the file never looks empty.

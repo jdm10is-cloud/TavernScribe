@@ -139,7 +139,7 @@ TS.TEST_THRESHOLDS = {
     healing  = { 100000, 250000, 450000, 700000, 1000000, scale = true },
     tank     = { 100000, 300000, 600000, 1000000, 1500000, scale = true },   -- provisional (not yet decided by the user)
     windfury = { 20000, 50000, 100000, 150000, 250000, scale = true },
-    kicks    = { 10, 20, 30, 40, 60 },
+    kicks    = { 10, 20, 35, 55, 80 },       -- (0.44.8) was 10/20/30/40/60; steps 2-5 also grow with the run's length (TS.LengthSteps)
     dispels  = { 10, 25, 50, 75, 100 },
     purge    = { 10, 25, 50, 75, 100 },
     totems   = { 25, 75, 125, 200, 300 },    -- counted per run, not per minute
@@ -187,11 +187,64 @@ function TS:Thresholds(card, class)
     local cs = class and TS.CLASS_STEPS[card] and TS.CLASS_STEPS[card][class]
     return cs or TS.TEST_THRESHOLDS[card]
 end
+-- (0.44.8) The Shocker (interrupts): a long run offers more casts to cut off, so steps 2-5 are for a run of up to an
+-- hour and grow with its length (minutes / 60, at most 3x), rounded up. The first step (earning the card at all) never
+-- moves. The card still shows the true count; only the bar for each rarity rises. Applied when the card is awarded and
+-- saved with it (c.tv), so cards already awarded keep their rarity.
+TS.LENGTH_SCALED = { kicks = true }
+function TS.RunMinutes(run)
+    if not run or not run.start then return 0 end
+    return math.max(0, ((run.stop or TS.now()) - run.start) / 60)
+end
+function TS.LengthSteps(card, steps, minutes)
+    if not TS.LENGTH_SCALED[card] or not steps then return steps end
+    local f = math.min(3, math.max(1, (minutes or 0) / 60))
+    if f <= 1 then return steps end
+    local out, last = {}, 0
+    for i = 1, 5 do
+        if steps[i] then
+            local s = i == 1 and steps[i] or math.ceil(steps[i] * f - 1e-9)
+            if s <= last then s = last + 1 end
+            out[i], last = s, s
+        end
+    end
+    return out
+end
+
+-- (0.44.8) a combo card takes the place of the cards it is made of, for the same person in the same run:
+-- Blessed Are the Clean shows both numbers, so The Cure-All and Power Stripped Away aren't given beside it.
+-- Old saved data keeps every award; reading hides the duplicates (TS:VisibleCards), everywhere cards are counted.
+TS.SUPERSEDED_BY = { dispels = "dispelboth", purge = "dispelboth" }
+function TS:CardSuperseded(c, holder, run)
+    local by = c and TS.SUPERSEDED_BY[c.c]
+    if not by then return false end
+    holder = holder or c.who
+    if not holder or holder == "group" then return false end
+    local runs = self.db and self.db.runs
+    run = run or (c.r and runs and runs[c.r])
+    if run then
+        for _, o in ipairs(run.cards or {}) do if o.c == by and o.who == holder then return true end end
+        for _, o in ipairs(run.recorded or {}) do if o.c == by and o.who == holder then return true end end
+    end
+    local rid = c.r or (run and run.id)
+    local p = self.db and self.db.players and self.db.players[holder]
+    if p and rid then
+        for _, o in ipairs(p.cards or {}) do if o.c == by and o.r == rid then return true end end
+    end
+    return false
+end
+-- the cards of a list that are shown and counted (holder: whose list it is, for a player's own cards)
+function TS:VisibleCards(list, holder, run)
+    local out = {}
+    for _, c in ipairs(list or {}) do if not self:CardSuperseded(c, holder, run) then out[#out + 1] = c end end
+    return out
+end
+
 -- the quality a card's number earns (nil: not a measured card, or the test thresholds are off; false: below the bar)
 function TS:TestQuality(c, run)
     if self.db.settings.testThresholds == false then return nil end
     local m = c.who ~= "group" and run.members[c.who]
-    local steps = self:Thresholds(c.c, m and m.class)
+    local steps = TS.LengthSteps(c.c, self:Thresholds(c.c, m and m.class), TS.RunMinutes(run))
     if not steps or not c.v then return nil end
     local level = 60
     if m and m.level then level = m.level elseif run.members[self.me] then level = run.members[self.me].level or 60 end
@@ -377,11 +430,12 @@ function TS:ComputeAwardsInScope(run)
         for i, pr in ipairs(parts) do parts[i] = pr[1] .. " " .. pr[2] end
         return #parts > 0 and (": " .. table.concat(parts, ", ")) or ""
     end
-    -- (0.41) the individual cards stand on their own; Blessed Are the Clean (0.41: Bane of Enchantments) is earned beside them, never instead
+    -- (0.41) the individual cards stand on their own; (0.44.8) but when Blessed Are the Clean is earned it takes their place (below)
     qualifiers("dispels", "cleansed", "dispels", 5, function(n, v) return v .. " cleanses" .. listOf(run.members[n].stats.cleanseBy) end)
     qualifiers("purge", "purged", "dispels", 5, function(n, v) return v .. " stripped" .. listOf(run.members[n].stats.purgeBy) end)
     -- Blessed Are the Clean (0.41: Bane of Enchantments): both kinds in earnest. With the tiered rule switched on (settings.baneTiers, awaiting
     -- approval) each side must reach a step and the weaker side sets the rarity; otherwise 5 of each, Rare.
+    local combo
     if meter then
         for name, m in pairs(run.members) do
             local cl, pu = m.stats.cleansed or 0, m.stats.purged or 0
@@ -398,8 +452,16 @@ function TS:ComputeAwardsInScope(run)
                     c.v = pu + cl; c.q = q; c.fixedQ = true
                     if self.db.settings.baneTiers then c.tv = table.concat(TS.BANE_STEPS, "/") .. " weaker side" end
                     if ok == "min" then c.lb = true end
+                    combo = combo or {}; combo[name] = true
                 end
             end
+        end
+    end
+    -- (0.44.8) the combo supersedes its parts for that person: The Cure-All and Power Stripped Away aren't given beside it
+    if combo then
+        for i = #cand, 1, -1 do
+            local c = cand[i]
+            if TS.SUPERSEDED_BY[c.c] == "dispelboth" and combo[c.who] then table.remove(cand, i) end
         end
     end
     -- Windfury Totem's extra swings, and my own totems
@@ -590,6 +652,12 @@ function TS:ComputeAwardsInScope(run)
                 local hm = c.who ~= "group" and run.members[c.who]
                 local steps = self:Thresholds(c.c, hm and hm.class) or {}
                 c.tv = table.concat(steps, "/") .. "@L" .. tostring(c.lvl or "?")
+                -- (0.44.8) a length-scaled card also keeps the steps it was actually judged on, and the run's length
+                if TS.LENGTH_SCALED[c.c] then
+                    local mins = TS.RunMinutes(run)
+                    local eff = TS.LengthSteps(c.c, steps, mins)
+                    if eff ~= steps then c.tv = c.tv .. " len" .. math.floor(mins + 0.5) .. "m=" .. table.concat(eff, "/") end
+                end
             end
             kept[#kept + 1] = c
         end

@@ -288,7 +288,7 @@ function TS:Impression(name)
     end
     -- their finest deed
     local best
-    for _, c in ipairs(p.cards or {}) do
+    for _, c in ipairs(TS:VisibleCards(p.cards, name)) do
         local def = TS.CARDS[c.c]
         if def and not c.sh and (not best or (c.q or def.quality or 1) > (best.q or 1)) then best = c end
     end
@@ -337,6 +337,11 @@ end
 --   cards  every card award they hold (shared awards included; shared = how many of those were shared)
 -- Read-time only: nothing is written back, so old saved data stays as it is.
 ------------------------------------------------------------------------
+-- (0.44.8) the cards shown for someone (a combo's parts left out), the one count every view uses
+function TS:AdventurerCardCount(name)
+    local p = self:Player(name)
+    return #self:VisibleCards(p and p.cards, name)
+end
 function TS:AdventurerCounts(name)
     local runs = self:AdventurerRuns(name)
     local out = { total = #runs, withMe = 0, guild = 0, cards = 0, shared = 0 }
@@ -348,7 +353,7 @@ function TS:AdventurerCounts(name)
         if run.kind == "guild" and (not myGuild or not run.guildName or run.guildName == myGuild) then out.guild = out.guild + 1 end
     end
     local p = self:Player(name)
-    for _, c in ipairs(p and p.cards or {}) do
+    for _, c in ipairs(self:VisibleCards(p and p.cards, name)) do   -- (0.44.8) a combo's parts aren't counted twice
         out.cards = out.cards + 1
         if c.sh then out.shared = out.shared + 1 end
     end
@@ -439,7 +444,7 @@ function TS:Background(name)
     end
     -- a standout deed (their own, not a shared award)
     local best
-    for _, cd in ipairs(p.cards or {}) do
+    for _, cd in ipairs(TS:VisibleCards(p.cards, name)) do
         local def = TS.CARDS[cd.c]
         if def and not cd.sh and (not best or (cd.q or def.quality or 1) > (best.q or 1)) then best = cd end
     end
@@ -453,7 +458,7 @@ end
 function TS:DeedCards(name, max)
     local p = self:Player(name)
     local best, order = {}, {}
-    for i, cd in ipairs(p and p.cards or {}) do
+    for i, cd in ipairs(self:VisibleCards(p and p.cards, name)) do
         local def = TS.CARDS[cd.c]
         if def then
             local q = cd.q or def.quality or 1
@@ -507,9 +512,9 @@ function TS:RecognitionKind(name, p, prevSeen)
         if t == "praise" then praise = praise + n elseif t == "warning" then warn = warn + n elseif t == "serious" then serious = serious + n end
     end
     local rare = false
-    for _, c in ipairs(p.cards or {}) do if (c.q or 1) >= 3 and not c.sh then rare = true end end
+    for _, c in ipairs(self:VisibleCards(p.cards, name)) do if (c.q or 1) >= 3 and not c.sh then rare = true end end
     local together = self:Familiarity(name)
-    if together < 1 and praise + warn + serious == 0 and #(p.cards or {}) == 0 then return nil end
+    if together < 1 and praise + warn + serious == 0 and #self:VisibleCards(p.cards, name) == 0 then return nil end
     if serious > 0 then return "caution", "A Word of Caution" end
     if praise > 0 and warn > 0 then return "mixed", "A Complicated History" end
     -- (familiar is not the same as well thought of: only someone with no warning against them)

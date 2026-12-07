@@ -339,6 +339,24 @@ function TS:OnCombatLog(...)
         if sm and src == dst and isConsumable(spell) then
             if sub == "SPELL_CAST_SUCCESS" or spell == "Food" or spell == "Drink" then sm.stats.consum = sm.stats.consum + 1 end
         end
+    elseif sub == "SPELL_SUMMON" then
+        -- (0.44.8) a member's totem: remember whose it is, so what it removes can be credited to its shaman
+        local spell = select(13, ...)
+        if sm and dstGUID and not TS.secret(dstGUID) and type(spell) == "string" and spell:find("Totem", 1, true) then
+            run.totemOwner = run.totemOwner or {}
+            run.totemOwner[dstGUID] = src
+        end
+    elseif sub == "SPELL_DISPEL" then
+        -- (0.44.8) a cleansing totem's removal (Poison/Disease Cleansing Totem): the source is the totem, not the shaman,
+        -- so Blizzard's meter leaves it out. Only a totem whose summoning we saw is credited; nothing is guessed.
+        local owner = not sm and run.totemOwner and run.totemOwner[srcGUID]
+        local om = owner and run.members[owner]
+        local removed = select(16, ...)
+        if om and dm and not TS.secret(removed) then
+            local key = type(removed) == "string" and removed or "?"
+            om.stats.totemCleanseBy = om.stats.totemCleanseBy or {}
+            om.stats.totemCleanseBy[key] = (om.stats.totemCleanseBy[key] or 0) + 1
+        end
     elseif sub == "PARTY_KILL" then
         if sm and not dm then
             sm.stats.kills = sm.stats.kills + 1
