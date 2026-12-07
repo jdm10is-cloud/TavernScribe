@@ -147,6 +147,7 @@ local function verdictLine(name, p)
     -- three fit on the line; every serious verdict is always shown
     local parts = {}
     for _, e in ipairs(list) do
+        -- (0.44.5) xN = in N runs (not N ballots), as the profile now says in words; kept short for the row
         if e.s or #parts < 3 then parts[#parts + 1] = TS.VoteColor(e.v) .. TS:VoteName(e.v, p) .. (e.n > 1 and (" x" .. e.n) or "") .. "|r" end
     end
     local rest = #list - #parts
@@ -336,11 +337,9 @@ local function profileText(name, pl)
     if #list == 0 then
         lines[#lines + 1] = "|cff808080No guild votes yet.|r"
     else
-        local parts = {}
-        for _, e in ipairs(list) do
-            parts[#parts + 1] = TS.VoteColor(e.v) .. TS:VoteName(e.v, pl) .. "|r x" .. e.n
-        end
-        lines[#lines + 1] = table.concat(parts, ", ")
+        -- (0.44.5) these count runs (a verdict the guild reached in a run counts once for that run), not ballots:
+        -- the serious-verdict line below counts ballots, so each says which it is
+        lines[#lines + 1] = "|cffaaaaaaThe guild's verdicts, by run:|r " .. TS.VerdictRunsText(list, pl)
         local sup = TS:SeriousSupportText(name, pl)
         if sup then lines[#lines + 1] = "|cffff8080Serious verdict: " .. sup .. "|r" end
     end

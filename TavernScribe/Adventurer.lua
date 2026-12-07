@@ -95,7 +95,16 @@ function TS:SeriousSupport(name)
     if res.runs == 0 then return nil end
     return res
 end
--- "unanimous: 2 of 2 ballots, 1 run · Ninja 2 votes, Troll 1 vote"
+-- (0.44.5) "Ninja in 1 run, Faithmender in 2 runs": the profile's verdict list (TS.player.votes counts each verdict
+-- once per run it stood in; the ballots behind it are in SeriousSupportText). list: { { v = , n = }, ... } sorted.
+function TS.VerdictRunsText(list, p)
+    local parts = {}
+    for _, e in ipairs(list) do
+        parts[#parts + 1] = TS.VoteColor(e.v) .. TS:VoteName(e.v, p) .. "|r in " .. e.n .. (e.n == 1 and " run" or " runs")
+    end
+    return table.concat(parts, ", ")
+end
+-- "unanimous among 2 ballots over 1 run · Ninja 2 votes, Troll 1 vote" (votes = ballots naming it)
 function TS:SeriousSupportText(name, p)
     local s = self:SeriousSupport(name)
     if not s then return nil end

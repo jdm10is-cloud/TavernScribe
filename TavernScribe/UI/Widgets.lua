@@ -373,7 +373,9 @@ local function buildRow(row, h)
     row:SetScript("OnLeave", function() GameTooltip_Hide() end)
 end
 
-function UI.List(parent, rowHeight, setup, onClick)
+-- extentOf (0.44.5, optional): a row's own height from its data (data.extent), for lists that mix tall and
+-- short rows (the tales with their company under them); rows without one keep rowHeight
+function UI.List(parent, rowHeight, setup, onClick, extentOf)
     local holder = CreateFrame("Frame", nil, parent)
     local box = CreateFrame("Frame", nil, holder, "WowScrollBoxList")
     local bar = CreateFrame("EventFrame", nil, holder, "MinimalScrollBar")
@@ -383,8 +385,12 @@ function UI.List(parent, rowHeight, setup, onClick)
     bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 3, 0)
     local view = CreateScrollBoxListLinearView()
     view:SetElementExtent(rowHeight)
+    if extentOf and view.SetElementExtentCalculator then
+        view:SetElementExtentCalculator(function(_, data) return extentOf(data) or rowHeight end)
+    end
     view:SetElementInitializer("Button", function(row, data)
         if not row.tsBuilt then buildRow(row, rowHeight); row.tsBuilt = true end
+        if extentOf then row:SetHeight(extentOf(data) or rowHeight) end
         row.data = data
         row.onEnter = nil
         row.text:SetText(""); row.sub:SetText(""); row.right:SetText(""); row.icon:SetTexture(nil)

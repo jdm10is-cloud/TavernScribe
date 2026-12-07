@@ -304,7 +304,8 @@ local function back(f)
         local col = { x = x }
         col.head = UI.Font(b, "GameFontNormalSmall", "", "LEFT"); col.head:SetWidth(w); col.head:SetWordWrap(false)
         col.big = UI.Font(b, "GameFontHighlight", "", "LEFT"); col.big:SetWidth(w); col.big:SetWordWrap(false)
-        col.items = UI.Font(b, "GameFontHighlightSmall", "", "LEFT"); col.items:SetWidth(w); col.items:SetWordWrap(false)
+        -- (0.44.5) the items wrap: one no-wrap string of several lines showed only "Blizzard..." in the game
+        col.items = UI.Font(b, "GameFontHighlightSmall", "", "LEFT"); col.items:SetWidth(w); col.items:SetWordWrap(true)
         col.items:SetSpacing(0)
         b.cols[k] = col
     end
@@ -671,7 +672,9 @@ function UI.SetCard(f, card, holder, info, count, copies)
     maxLines(b.sub, 2)
     -- the main result: large when it's a number, smaller when it's words (it always stays inside the card)
     b.big:SetText(data.big and (card.c == "repair" and TS.ColorMoney(data.big) or data.big) or "")
-    b.big:SetFontObject((data.big and #data.big > 10) and "GameFontHighlight" or "GameFontHighlightLarge")
+    -- (0.44.5) a long phrase ("most damage, most deaths") steps down once more, so it sits on one line
+    local bigLen = data.big and #data.big or 0
+    b.big:SetFontObject(bigLen > 18 and "GameFontHighlightSmall" or (bigLen > 10 and "GameFontHighlight" or "GameFontHighlightLarge"))
     maxLines(b.big, 2)
     b.unit:SetText(data.unit or "")
     maxLines(b.unit, 2)
@@ -784,23 +787,36 @@ function UI.SetCard(f, card, holder, info, count, copies)
     if fitRows > 0 then y = yy + 4 end
     -- (0.44) two columns side by side (Glass Cannon): a header, a big figure and up to three name/value pairs each;
     -- every line is one line (clipped, never wrapped), so a value can't run into the next row
+    -- (0.44.5) items are whole names (wrapping inside the column) with the figure under each; as many items as
+    -- fit above the facts are drawn, the rest are in the tooltip. Nothing is cut into "Blizzard..." any more.
     local colH = 0
+    local itemRoom = room - 32 - factsH
+    if itemRoom < 24 then itemRoom = room - 32 end
     for k, col in ipairs(b.cols) do
         local d = data.cols and data.cols[k]
         if d then
             col.head:SetText("|cffffd200" .. d.head .. "|r")
             col.big:SetText(d.big or "")
-            local lines = {}
-            for _, it in ipairs(d.items) do
-                lines[#lines + 1] = (it[1] or "")
-                lines[#lines + 1] = "|cffb0b0b0" .. (it[2] or "") .. "|r"
+            local function fill(n)
+                local lines = {}
+                for i = 1, n do
+                    local it = d.items[i]
+                    lines[#lines + 1] = (it[1] or "")
+                    if it[2] and it[2] ~= "" then lines[#lines + 1] = "|cffb0b0b0" .. it[2] .. "|r" end
+                end
+                if n < #d.items and n > 0 then lines[#lines] = lines[#lines] .. "  |cff808080+" .. (#d.items - n) .. "|r" end
+                col.items:SetText(table.concat(lines, "\n"))
+                return n > 0 and (col.items:GetStringHeight() or 0) or 0
             end
-            col.items:SetText(table.concat(lines, "\n"))
+            local n = #d.items
+            local h = fill(n)
+            while n > 0 and h > itemRoom do n = n - 1; h = fill(n) end
+            col.shownItems = n
             col.head:ClearAllPoints(); col.head:SetPoint("TOPLEFT", b, "TOPLEFT", col.x, -y)
             col.big:ClearAllPoints(); col.big:SetPoint("TOPLEFT", b, "TOPLEFT", col.x, -(y + 12))
             col.items:ClearAllPoints(); col.items:SetPoint("TOPLEFT", b, "TOPLEFT", col.x, -(y + 28))
-            col.head:Show(); col.big:Show(); col.items:Show()
-            colH = math.max(colH, 28 + 11 * 2 * #d.items)
+            col.head:Show(); col.big:Show(); col.items:SetShown(n > 0)
+            colH = math.max(colH, 28 + math.ceil(h))
         else col.head:Hide(); col.big:Hide(); col.items:Hide() end
     end
     b.colDiv:SetShown(colH > 0)
