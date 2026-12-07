@@ -2,7 +2,8 @@
 
 ## 0.44.3
 - Long dropdowns (like Whose cards on the Cards tab) now open a small list: at most 12 rows, scroll with the mouse wheel, a slim scrollbar, and a filter box at the top (type to narrow, Enter picks the first match, Escape closes).
-- The list opens below its button, or above it when there's no room, and stays on screen at any UI scale. A click elsewhere, the button again, or closing the window closes it.
+- The list opens on whichever side of its button has more room and is sized to fit there (fewer rows, then no filter box), so it never covers its own button at any UI scale; with no room at all the game's own menu opens instead.
+- A click elsewhere closes it and still reaches what you clicked (another dropdown opens on the first click). The button again, Escape, or closing the window also close it.
 - Whose cards: the character you're playing is first, then your other characters A-Z (gold, with a divider), then everyone else A-Z.
 - Short dropdowns (12 options or fewer) keep the game's own menu. What each dropdown selects is unchanged.
 

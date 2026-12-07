@@ -87,12 +87,23 @@ local function plainText(s) return ((s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsu
 
 local function menuFrame()
     if listMenu then return listMenu end
-    local blocker = CreateFrame("Button", nil, UIParent)          -- a click anywhere else closes the list
+    -- A click anywhere else closes the list and still reaches what was clicked (another dropdown opens on the
+    -- first click). Uses the game's mouse-down event; only a client without it gets a full-screen catcher.
+    local m = UI.Panel(UIParent, 0.97)
+    m.passThrough = pcall(m.RegisterEvent, m, "GLOBAL_MOUSE_DOWN")
+    if m.passThrough then m:UnregisterEvent("GLOBAL_MOUSE_DOWN") end
+    local blocker = CreateFrame("Button", nil, UIParent)
     blocker:SetAllPoints(UIParent)
     blocker:SetFrameStrata("FULLSCREEN_DIALOG"); blocker:SetFrameLevel(1)
     if blocker.RegisterForClicks then blocker:RegisterForClicks("AnyUp") end
     blocker:Hide()
-    local m = UI.Panel(UIParent, 0.97)
+    local function over(f) return f and f.IsMouseOver and f:IsMouseOver() and true or false end
+    m:SetScript("OnEvent", function(self, event)
+        if event == "GLOBAL_MOUSE_DOWN" and self:IsShown() and not over(self) and not over(self.owner) then self:Hide() end
+    end)
+    m:SetScript("OnShow", function(self)
+        if self.passThrough then self:RegisterEvent("GLOBAL_MOUSE_DOWN") else self.blocker:Show() end
+    end)
     _G.TavernScribeListMenu = m
     if UISpecialFrames then table.insert(UISpecialFrames, "TavernScribeListMenu") end   -- Escape closes it
     m:SetFrameStrata("FULLSCREEN_DIALOG"); m:SetFrameLevel(20)
@@ -100,7 +111,7 @@ local function menuFrame()
     m:EnableMouse(true); m:EnableMouseWheel(true)
     m.blocker = blocker
     blocker:SetScript("OnClick", function() m:Hide() end)
-    m:SetScript("OnHide", function(self) self.blocker:Hide(); self.owner = nil; if self.filter then self.filter:ClearFocus() end end)
+    m:SetScript("OnHide", function(self) self.blocker:Hide(); self.owner = nil; self:UnregisterEvent("GLOBAL_MOUSE_DOWN"); if self.filter then self.filter:ClearFocus() end end)
     m:SetScript("OnMouseWheel", function(self, delta) self:ScrollBy(-delta * 2) end)
     m.filter = UI.Search(m, 100, function(text) if m.filterText ~= text then m.filterText = text; m.offset = 0; m:Update() end end)
     m.filter:SetPoint("TOPLEFT", MENU_PAD + 4, -MENU_PAD); m.filter:SetPoint("TOPRIGHT", -MENU_PAD, -MENU_PAD)
@@ -186,25 +197,32 @@ function UI.ListMenu(owner, opts, getValue, setValue)
     if m:IsShown() and m.owner == owner then m:Hide(); return m end
     m:Hide()
     m.owner, m.opts, m.getValue, m.setValue = owner, opts or {}, getValue, setValue
-    m.useFilter = #m.opts > UI.MENU_MAX_ROWS
-    m.filterText = ""
-    m.filter:SetText(""); m.filter:SetShown(m.useFilter)
-    -- room below or above the button, in this list's own units (works at any UI scale)
+    -- Room below and above the button, in this list's own units (any UI scale). The list goes on the side with more
+    -- room and is sized to fit there, so it never has to be pushed back on screen over its own button: fewer rows
+    -- first, then no filter box; if not even one row fits, nil (the caller opens the game's own menu instead).
     local s, os = m:GetEffectiveScale() or 1, owner.GetEffectiveScale and owner:GetEffectiveScale() or 1
     local bottom, topY = owner.GetBottom and owner:GetBottom(), owner.GetTop and owner:GetTop()
     local screenH = UIParent:GetHeight()
-    local chrome = 2 * MENU_PAD + (m.useFilter and MENU_FILTER_H or 0)
     local below, above
     if bottom and topY and screenH and screenH > 0 then
         below = bottom * os / s - 4
         above = screenH - topY * os / s - 4
     end
+    local up = below and above > below or false
     local room = below and math.max(below, above) or math.huge
-    m.visible = math.max(1, math.min(#m.opts, UI.MENU_MAX_ROWS, math.floor((room - chrome) / MENU_ROW_H)))
-    local h = chrome + m.visible * MENU_ROW_H
+    local want = math.min(#m.opts, UI.MENU_MAX_ROWS)
+    local function rowsFor(filterH) return math.min(want, math.floor((room - 2 * MENU_PAD - filterH) / MENU_ROW_H)) end
+    m.useFilter = #m.opts > UI.MENU_MAX_ROWS
+    m.visible = rowsFor(m.useFilter and MENU_FILTER_H or 0)
+    if m.useFilter and m.visible < 3 then m.useFilter = false; m.visible = rowsFor(0) end
+    if m.visible < 1 then m.owner = nil; return nil end
+    m.filterText = ""
+    m.filter:SetText(""); m.filter:SetShown(m.useFilter)
+    local h = 2 * MENU_PAD + (m.useFilter and MENU_FILTER_H or 0) + m.visible * MENU_ROW_H
     m:SetSize(math.max(owner.GetWidth and owner:GetWidth() or 0, 180), h)
+    m.height = h
     m:ClearAllPoints()
-    if below and below < h and above > below then
+    if up then
         m:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, 2); m.opensUp = true
     else
         m:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2); m.opensUp = false
@@ -214,7 +232,7 @@ function UI.ListMenu(owner, opts, getValue, setValue)
     for i, opt in ipairs(m.opts) do if opt.value == cur then idx = i; break end end
     m.offset = math.max(0, idx - m.visible)
     m:Update()
-    m.blocker:Show(); m:Show()
+    m:Show()
     if m.useFilter and m.filter.SetFocus then m.filter:SetFocus() end
     return m
 end
@@ -238,7 +256,8 @@ function UI.Dropdown(parent, width, options, getValue, setValue, defaultText)
         dd.OpenMenu = function(self, ...)
             local opts = options()
             if #opts > UI.MENU_MAX_ROWS then
-                return UI.ListMenu(self, opts, getValue, function(v) setValue(v); if self.Refresh then self:Refresh() end end)
+                local m = UI.ListMenu(self, opts, getValue, function(v) setValue(v); if self.Refresh then self:Refresh() end end)
+                if m then return m end          -- nil: no room for the list at all, the game's menu (capped) opens
             end
             if openMenu then return openMenu(self, ...) end
         end
