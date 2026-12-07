@@ -272,7 +272,7 @@ local function build(p)
         row.icon:SetTexture(run.kind == "guild" and "Interface\\Icons\\INV_Misc_Book_09" or "Interface\\Icons\\INV_Misc_Book_07")
         row.text:SetText("|cffffd200" .. s.title .. "|r")
         row.sub:SetText(string.format("%s · %s", run.dungeon or "?", date("%b %d", run.stop or run.start or 0)))
-        if TS:NeedsMyVote(run) then row.right:SetText("|cffff9933vote|r") end
+        if TS:NeedsMyVote(run) then row.right:SetText(TS:IsVotePending(run) and "|cffff9933Vote pending|r" or "|cffff9933vote|r") end
     end, function(run)
         state.selected = run.id
         TS:RefreshUI()

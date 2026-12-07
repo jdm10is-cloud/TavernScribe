@@ -105,6 +105,12 @@ end
 function TS:RefreshUI()
     local f = self.frame_ui
     if not f or not f:IsShown() then return end
+    -- (0.44.1) a vote put off shows on the Tales tab
+    local ti = self:TabIndex("tales")
+    if ti and f.Tabs[ti] then
+        local n = self.PendingVotes and self:PendingVotes() or 0
+        f.Tabs[ti]:SetText(n > 0 and "Tales |cffff9933(vote pending)|r" or "Tales")
+    end
     local p = f.panels[self.selectedTab or 1]
     if p and p.built and p.tab.refresh then
         local ok, err = pcall(p.tab.refresh, p)

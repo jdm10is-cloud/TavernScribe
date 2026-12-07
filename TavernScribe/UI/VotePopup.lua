@@ -11,12 +11,13 @@ local pendingRun
 local COLS = { "Praise", "Neutral", "Warning" }
 local COL_COLOR = { { 0.35, 1, 0.35 }, { 1, 1, 1 }, { 1, 0.7, 0.25 } }
 local GRID_W, LABEL_W, CELL_W, ROW_H = 520, 110, 128, 23
+local ROWSTEP = 34 -- a remark row: the buttons and, under them, what each means
 local LIST_W, ENTRY_H = 190, 36
 local W = GRID_W + LIST_W
 local GX = LIST_W + 8 -- where the grid starts
 
 local function cellButton(parent)
-    local b = UI.Button(parent, "", CELL_W - 6, ROW_H - 3, function(self) if self.onPick then self.onPick() end end)
+    local b = UI.Button(parent, "", CELL_W - 6, 20, function(self) if self.onPick then self.onPick() end end)
     b:SetScript("OnEnter", function(self)
         if not self.vote then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -76,9 +77,23 @@ local function buildPopup()
     for r = 1, #TS.VOTE_ROWS do
         local row = { label = UI.Font(f, "GameFontHighlightSmall", "", "LEFT"), cells = {} }
         row.label:SetWidth(LABEL_W - 6)
-        for c = 1, 3 do row.cells[c] = cellButton(f) end
+        row.desc = {}
+        for c = 1, 3 do
+            row.cells[c] = cellButton(f)
+            -- (0.44.1) the one-line meaning under each remark (display truncated; the tooltip has it whole)
+            row.desc[c] = UI.Font(f, "GameFontDisableSmall", "", "CENTER")
+            row.desc[c]:SetWidth(CELL_W - 8)
+            row.desc[c]:SetWordWrap(false)
+        end
         f.rows[r] = row
     end
+    local function fold(key)
+        TS.db.settings.voteFold = TS.db.settings.voteFold or {}
+        TS.db.settings.voteFold[key] = not TS.db.settings.voteFold[key]
+        TS:RefreshVotePopup()
+    end
+    f.moreBtn = UI.Button(f, "More remarks", GRID_W - 32, 20, function() fold("more") end)
+    f.sevBtn = UI.Button(f, "Report a serious problem", GRID_W - 32, 20, function() fold("serious") end)
     f.seriousHead = UI.Font(f, "GameFontNormalSmall", "Serious: needs every voter to pick one", "LEFT")
     f.serious = {}
     for i = 1, #TS.VOTE_SERIOUS do f.serious[i] = cellButton(f) end
@@ -245,8 +260,9 @@ function TS:RefreshVotePopup()
     if blocked then f.testBtn:Hide(); f.testRetract:Hide() end
     f.excludedNote:SetShown(blocked)
     if blocked then
-        for _, row in ipairs(f.rows) do row.label:Hide(); for c = 1, 3 do row.cells[c]:Hide() end end
+        for _, row in ipairs(f.rows) do row.label:Hide(); for c = 1, 3 do row.cells[c]:Hide(); row.desc[c]:Hide() end end
         for _, b in ipairs(f.serious) do b:Hide() end
+        f.moreBtn:Hide(); f.sevBtn:Hide()
         f.excludedNote:ClearAllPoints()
         f.excludedNote:SetPoint("TOPLEFT", GX + 8, -70)
         f.excludedNote:SetWidth(GRID_W - 32)
@@ -263,22 +279,34 @@ function TS:RefreshVotePopup()
     end
     -- only the combat rows their class can fill (or that the run shows they filled): what they did first, then
     -- what their spec brings, both highlighted; the rest in the usual order. The window shrinks to fit.
-    local rows = self:VoteRows(run, pug)
     local mine = self:MyPicks(run, pug)
     local picked = {}
     for _, v in ipairs(mine) do picked[v] = true end
     local leftEarly = TS:LeftEarly(run, m)
+    -- (0.44.1) the player's own role row, Performance, Companionship and Reliability first; the rest behind folds
+    local layout = self:VoteLayout(run, pug)
+    local fold = TS.db.settings.voteFold or {}
+    local function pickedIn(list)
+        local n = 0
+        for _, idx in ipairs(list) do
+            for c = 1, 3 do if picked[TS.VOTE_ROWS[idx][c][1]] then n = n + 1 end end
+        end
+        return n
+    end
+    local nSerious = 0
+    for _, def in ipairs(TS.VOTE_SERIOUS) do if picked[def[1]] then nSerious = nSerious + 1 end end
+    local shownRows = {}
+    for _, idx in ipairs(layout.main) do shownRows[#shownRows + 1] = { idx = idx, role = idx == layout.roleIndex } end
+    local morePicked = pickedIn(layout.more)
     local y = -80
-    for i, row in ipairs(f.rows) do
-        local r = rows[i]
-        row.label:SetShown(r ~= nil)
-        for c = 1, 3 do row.cells[c]:SetShown(r ~= nil) end
-        if r then
-            local def = r.def
+    local function placeRows(list)
+        for _, e in ipairs(list) do
+            local row = f.rows[e.idx]
+            local def = TS.VOTE_ROWS[e.idx]
+            row.label:Show()
             row.label:ClearAllPoints()
             row.label:SetPoint("TOPLEFT", GX + 10, y - 5)
-            local color = (r.did and "|cffffd200") or (r.hi and "|cffe6c27a") or ""
-            row.label:SetText(color .. def.label .. (color ~= "" and "|r" or ""))
+            row.label:SetText((e.role and "|cffffd200" or "") .. def.label .. (e.role and "|r" or ""))
             for c = 1, 3 do
                 local vote = TS.VOTE_INFO[def[c][1]]
                 local on = picked[vote.v]
@@ -292,33 +320,62 @@ function TS:RefreshVotePopup()
                     TS:TogglePick(run.id, pug, vote.v)
                     TS:RefreshVotePopup()
                 end, TS:VoteName(vote.v, m), def.label)
+                local tip = vote.tip or ""
+                if #tip > 24 then tip = tip:sub(1, 22) .. ".." end
+                row.desc[c]:ClearAllPoints()
+                row.desc[c]:SetPoint("TOP", b, "BOTTOM", 0, 1)
+                row.desc[c]:SetText(tip)
+                row.desc[c]:Show()
             end
-            y = y - ROW_H
+            y = y - ROWSTEP
         end
     end
-    y = y - 6
-    f.seriousHead:ClearAllPoints()
-    f.seriousHead:SetPoint("TOPLEFT", GX + 10, y - 4)
-    y = y - 20
-    local sw = (GRID_W - 32) / #TS.VOTE_SERIOUS
-    for i, def in ipairs(TS.VOTE_SERIOUS) do
-        local vote = TS.VOTE_INFO[def[1]]
-        local on = picked[vote.v]
-        local enabled, why = true, nil
-        if vote.leftOnly and not leftEarly then enabled, why = false, "Only for someone who left before the end." end
-        local b = f.serious[i]
-        b:SetWidth(sw - 6)
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", GX + 8 + (i - 1) * sw + 3, y)
-        b:Show()
-        setCell(b, vote, on, enabled, why, function()
-            TS:TogglePick(run.id, pug, vote.v)
-            TS:RefreshVotePopup()
-        end)
-        local fs = b.GetFontString and b:GetFontString()
-        if fs and not on then fs:SetTextColor(enabled and 1 or 0.5, enabled and 0.35 or 0.3, enabled and 0.35 or 0.3) end
+    for _, row in ipairs(f.rows) do row.label:Hide(); for c = 1, 3 do row.cells[c]:Hide(); row.desc[c]:Hide() end end
+    placeRows(shownRows)
+    f.moreBtn:ClearAllPoints()
+    f.moreBtn:SetPoint("TOPLEFT", GX + 8, y - 2)
+    f.moreBtn:SetText((fold.more and "More remarks  [-]" or "More remarks  [+]") .. ((morePicked > 0 and not fold.more) and ("   |cffffd200+" .. morePicked .. " in More remarks|r") or ""))
+    f.moreBtn:Show()
+    y = y - 26
+    if fold.more then
+        local more = {}
+        for _, idx in ipairs(layout.more) do more[#more + 1] = { idx = idx } end
+        placeRows(more)
+        y = y - 4
     end
-    y = y - ROW_H - 6
+    y = y - 4
+    f.sevBtn:ClearAllPoints()
+    f.sevBtn:SetPoint("TOPLEFT", GX + 8, y)
+    f.sevBtn:SetText((fold.serious and "Report a serious problem  [-]" or "Report a serious problem  [+]") .. ((nSerious > 0 and not fold.serious) and ("   |cffff6060" .. nSerious .. " picked|r") or ""))
+    f.sevBtn:Show()
+    y = y - 26
+    for _, b in ipairs(f.serious) do b:Hide() end
+    f.seriousHead:SetShown(fold.serious and true or false)
+    if fold.serious then
+        f.seriousHead:ClearAllPoints()
+        f.seriousHead:SetPoint("TOPLEFT", GX + 10, y - 2)
+        y = y - 18
+        local sw = (GRID_W - 32) / #TS.VOTE_SERIOUS
+        for i, def in ipairs(TS.VOTE_SERIOUS) do
+            local vote = TS.VOTE_INFO[def[1]]
+            local on = picked[vote.v]
+            local enabled, why = true, nil
+            if vote.leftOnly and not leftEarly then enabled, why = false, "Only for someone who left before the end." end
+            local b = f.serious[i]
+            b:SetWidth(sw - 6)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", GX + 8 + (i - 1) * sw + 3, y)
+            b:Show()
+            setCell(b, vote, on, enabled, why, function()
+                TS:TogglePick(run.id, pug, vote.v)
+                TS:RefreshVotePopup()
+            end)
+            local fs = b.GetFontString and b:GetFontString()
+            if fs and not on then fs:SetTextColor(enabled and 1 or 0.5, enabled and 0.35 or 0.3, enabled and 0.35 or 0.3) end
+        end
+        y = y - ROW_H - 4
+    end
+    y = y - 4
     f.picks:ClearAllPoints()
     f.picks:SetPoint("TOPLEFT", GX + 10, y)
     local shownPicks = {}
@@ -372,4 +429,129 @@ TS:RegisterEvent("PLAYER_REGEN_ENABLED", function(self)
         pendingRun = nil
         C_Timer.After(2, function() TS:ShowVotePopup(run) end)
     end
+end)
+
+------------------------------------------------------------------------
+-- (0.44.1) After a run: my own cards from it (click one to flip it), then "Vote Now" or "Vote Later".
+-- Asked once per run, never on the dungeon re-entry resume path (that never ends a run).
+------------------------------------------------------------------------
+local summary
+local pendingSummary
+
+function TS:MyRunCards(run)
+    local out = {}
+    for _, c in ipairs(run.cards or {}) do
+        if c.who == self.me then out[#out + 1] = c end
+    end
+    return out
+end
+
+-- a vote I put off: still open (unsealed, within a day) and I haven't finished it
+function TS:IsVotePending(run)
+    return self.db.voteLater and self.db.voteLater[run.id] and self:NeedsMyVote(run) or false
+end
+function TS:PendingVotes()
+    local n = 0
+    for _, run in pairs(self.db.runs or {}) do if self:IsVotePending(run) then n = n + 1 end end
+    return n
+end
+
+local function buildSummary()
+    local f = CreateFrame("Frame", "TavernScribeRunSummary", UIParent, "ButtonFrameTemplate")
+    f:SetFrameStrata("DIALOG")
+    f:SetToplevel(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    if ButtonFrameTemplate_HidePortrait then pcall(ButtonFrameTemplate_HidePortrait, f) end
+    if f.Inset then f.Inset:Hide() end
+    if f.SetTitle then f:SetTitle("The expedition is over") end
+    tinsert(UISpecialFrames, "TavernScribeRunSummary")
+    UI.Skin(f, "frame")
+    f.text = UI.Font(f, "GameFontHighlight", "", "CENTER")
+    f.text:SetPoint("TOP", 0, -34)
+    f.text:SetWidth(320)
+    f.text:SetWordWrap(true)
+    f.cards = {}
+    for i = 1, 6 do
+        local c = UI.CardFrame(f)
+        c:Hide()
+        f.cards[i] = c
+    end
+    f.now = UI.Button(f, "Vote Now", 110, 24, function()
+        local run = f.run
+        f.chosen = true
+        f:Hide()
+        if run then TS:ShowVotePopup(run) end
+    end)
+    f.later = UI.Button(f, "Vote Later", 110, 24, function() f:Hide() end)
+    -- closing it any other way (Escape, the close button) is Vote Later
+    f:SetScript("OnHide", function(self)
+        if self.run and not self.chosen then
+            TS.db.voteLater = TS.db.voteLater or {}
+            TS.db.voteLater[self.run.id] = true
+            TS:Fire("TALES_CHANGED")
+        end
+    end)
+    return f
+end
+
+function TS:ShowRunSummary(run)
+    if not run or not self:NeedsMyVote(run) then return end
+    self.db.voteAsked = self.db.voteAsked or {}
+    if self.db.voteAsked[run.id] then return end
+    if InCombatLockdown() then pendingSummary = run; return end
+    self.db.voteAsked[run.id] = true
+    summary = summary or buildSummary()
+    local f = summary
+    f.run, f.chosen = run, false
+    local mine = self:MyRunCards(run)
+    local n = math.min(#mine, 6)
+    local step = UI.CARD_W + 8
+    local w = math.max(360, n * step + 32)
+    f.text:SetWidth(w - 40)
+    f.text:SetText(tostring(run.dungeon or "The dungeon") .. (n > 0 and (": " .. #mine .. (#mine == 1 and " card" or " cards") .. " earned. Click one to turn it over.") or ": it is time to remember your companions."))
+    for i, c in ipairs(f.cards) do
+        local card = mine[i]
+        if card then
+            local info = run.members[card.who] or {}
+            card.r = card.r or run.id
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", f, "TOPLEFT", (w - n * step + 8) / 2 + (i - 1) * step, -72)
+            c.flipped = false
+            if c.back then c.back:Hide() end
+            UI.SetCard(c, card, card.who, info)
+            c:Show()
+        else
+            c:Hide()
+        end
+    end
+    local h = n > 0 and (UI.CARD_H + 72 + 70) or 150
+    f:SetSize(w, h)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", 0, 120)
+    f.now:ClearAllPoints(); f.now:SetPoint("BOTTOM", f, "BOTTOM", -62, 14)
+    f.later:ClearAllPoints(); f.later:SetPoint("BOTTOM", f, "BOTTOM", 62, 14)
+    f:Show()
+end
+
+TS:RegisterEvent("PLAYER_REGEN_ENABLED", function(self)
+    if pendingSummary then
+        local run = pendingSummary
+        pendingSummary = nil
+        C_Timer.After(2, function() TS:ShowRunSummary(run) end)
+    end
+end)
+
+-- one gentle reminder per login for votes I put off
+TS:On("READY", function(self)
+    C_Timer.After(15, function()
+        local n = TS:PendingVotes()
+        if n > 0 and not TS.voteReminded then
+            TS.voteReminded = true
+            TS.Print(n .. (n == 1 and " tale is" or " tales are") .. " still waiting for your votes. Open Tales to vote.")
+        end
+    end)
 end)

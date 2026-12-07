@@ -702,6 +702,25 @@ TS.VOTE_SPEC_ROLES = {
 }
 local HEAL_TREES = { Restoration = "healer", Holy = "healer", Discipline = "healer", Protection = "tank" }
 -- rows for this adventurer: shown (class can do it, or the run shows they did), and highlighted (spec or the run)
+-- (0.44.1) which remark rows show at once, and which wait behind "More remarks": the player's own role row (tank,
+-- healer or damage; damage when unknown), Performance, Companionship and Reliability first. Support applies to
+-- any class, so it sits in More remarks for everyone, with Experience, Playstyle, Pace and the other two role rows.
+-- Returns { main = { row indexes }, more = { row indexes }, roleIndex }.
+function TS:VoteLayout(run, name)
+    local idx = {}
+    for i, row in ipairs(TS.VOTE_ROWS) do idx[row.key] = i end
+    local role
+    for _, r in ipairs(self:VoteRows(run, name)) do
+        local k = r.def.role
+        if (r.did or r.hi) and (k == "tank" or k == "healer" or k == "damage") then role = k; break end
+    end
+    role = role or "damage"
+    local main, more = { idx[role], idx.perf, idx.company, idx.rely }, { idx.support }
+    for _, k in ipairs({ "exp", "style", "pace" }) do more[#more + 1] = idx[k] end
+    for _, k in ipairs({ "tank", "healer", "damage" }) do if k ~= role then more[#more + 1] = idx[k] end end
+    return { main = main, more = more, roleIndex = idx[role] }
+end
+
 function TS:VoteRows(run, name)
     local m = run.members[name] or {}
     local roles = TS.VOTE_CLASS_ROLES[m.class or ""] or { damage = true, tank = true, healer = true, support = true }

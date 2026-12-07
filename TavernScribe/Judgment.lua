@@ -104,7 +104,7 @@ function TS:BeginJudgment(run)
     self.pendingJudgments[run.id] = nil
     self:WatchJudgments()
     if self:NeedsMyVote(run) then
-        if self.db.settings.votePopup then self:ShowVotePopup(run) end
+        if self.db.settings.votePopup then self:ShowRunSummary(run) end
     else
         self:JudgmentDone(run)
     end

@@ -349,7 +349,7 @@ function TS:FinishRun(run)
         if run.kind == "guild" and self.db.settings.shareGuild and self:GuildAuthor(run) == self.me then
             self:ShareRun(run, "GUILD")
         end
-        if self:NeedsMyVote(run) and self.db.settings.votePopup then self:ShowVotePopup(run) end
+        if self:NeedsMyVote(run) and self.db.settings.votePopup then self:ShowRunSummary(run) end
     end
     C_Timer.After(STATS_WAIT, finish)
 end
