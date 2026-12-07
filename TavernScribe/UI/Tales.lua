@@ -2,21 +2,68 @@
 local ADDON, TS = ...
 local UI = TS.UI
 
-local state = { filter = "all", selected = nil }
+-- (0.44.6) The tale filters. Before, "My own tales" meant run.kind == "personal" (a run that wasn't a guild run),
+-- so every guild run you played in was left out, whoever recorded it. Now the lists are by who took part.
+-- The third list's name (and its tooltip) live here only: rename it here and nowhere else.
+TS.L = TS.L or {}
+TS.L.TALES_OTHERS = "Tales You Missed"
+TS.L.TALES_OTHERS_TIP = "Guild tales from runs you didn't join."
+local state = { filter = "mine", selected = nil }
 local FILTERS = {
-    { text = "All tales", value = "all" },
-    { text = "Guild tales", value = "guild" },
-    { text = "My own tales", value = "personal" },
+    { text = "My Tales", value = "mine", tooltip = "Every tale you took part in, whoever wrote it down." },
+    { text = "Guild Tales", value = "guild", tooltip = "Every tale recorded for your guild, yours included." },
+    { text = TS.L.TALES_OTHERS, value = "others", tooltip = TS.L.TALES_OTHERS_TIP },
+    { text = "All tales", value = "all", tooltip = "Everything this account has kept: other characters' and other guilds' tales too." },
 }
+TS.TALE_FILTERS = FILTERS
+
+-- Did this character take part in the run? true / false, or nil when the roster can't tell (a legacy tale saved
+-- without its company). By character GUID where the run kept one, else by name: the full Name-Realm key, or a
+-- realm-less key for my name on my own realm when exactly one member could be me. No addon is needed by anyone.
+function TS:TookPart(run, me)
+    me = me or self.me
+    if type(run) ~= "table" or type(run.members) ~= "table" or next(run.members) == nil then return nil end
+    if me and run.members[me] then return true end
+    local myGuid = me == self.me and UnitGUID and UnitGUID("player") or nil
+    if myGuid and not (TS.secret and TS.secret(myGuid)) then
+        for _, m in pairs(run.members) do if type(m) == "table" and m.guid == myGuid then return true end end
+        for g, n in pairs(run.guids or {}) do if g == myGuid and run.members[n] then return true end end
+    end
+    local base, realm = (me or ""):match("^(.-)%-(.+)$")
+    if base and run.members[base] then
+        -- a realm-less key is only me when no member with my name came from another realm (else: ambiguous, not me)
+        for name in pairs(run.members) do
+            if name:match("^(.-)%-") == base then return false end
+        end
+        return true
+    end
+    return false
+end
+
+function TS:IsGuildTale(run)
+    if run.kind ~= "guild" then return false end
+    local g = self.MyGuild and self:MyGuild()
+    return not g or not run.guildName or run.guildName == g
+end
+
+function TS:TaleInFilter(run, filter)
+    filter = filter or state.filter
+    if filter == "all" then return true end
+    if filter == "mine" then return self:TookPart(run) == true end
+    if filter == "guild" then return self:IsGuildTale(run) end
+    if filter == "others" then return self:IsGuildTale(run) and self:TookPart(run) == false end
+    return true
+end
 
 local function sortedRuns()
     local list = {}
     for id, run in pairs(TS.db.runs) do
-        if state.filter == "all" or run.kind == state.filter then list[#list + 1] = run end
+        if TS:TaleInFilter(run) then list[#list + 1] = run end
     end
     table.sort(list, function(a, b) return (a.stop or 0) > (b.stop or 0) end)
     return list
 end
+TS.SortedTales = sortedRuns
 
 function TS:TaleText(run)
     local s = self:Story(run)
@@ -255,8 +302,17 @@ end
 local function build(p)
     p.filter = UI.Dropdown(p, 160, function() return FILTERS end, function() return state.filter end, function(v)
         state.filter = v; TS:RefreshUI()
-    end, "All tales")
+    end, "My Tales")
     p.filter:SetPoint("TOPLEFT", 4, -2)
+    p.filter:HookScript("OnEnter", function(self)
+        for _, o in ipairs(FILTERS) do
+            if o.value == state.filter then
+                GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT"); GameTooltip:SetText(o.text)
+                GameTooltip:AddLine(o.tooltip, 1, 1, 1, true); GameTooltip:Show()
+            end
+        end
+    end)
+    p.filter:HookScript("OnLeave", function() GameTooltip:Hide() end)
     p.listBtn = UI.Button(p, "Hide list", 90, 22, function()
         TS.db.settings.talesListHidden = not TS.db.settings.talesListHidden
         TS:RefreshUI()
@@ -282,6 +338,7 @@ local function build(p)
         local member = d.member ~= nil
         row.tsMember:SetShown(member); row.tsCards:SetShown(member); row.tsArrow:SetShown(not member)
         row.icon:SetShown(not member); row.text:SetShown(not member); row.sub:SetShown(not member)
+        if row.tsThere and member then row.tsThere:Hide() end
         if member then
             local info = d.run.members and d.run.members[d.member]
             local cls = type(info) == "table" and info.class or nil
@@ -299,6 +356,13 @@ local function build(p)
         row.icon:SetTexture(run.kind == "guild" and "Interface\\Icons\\INV_Misc_Book_09" or "Interface\\Icons\\INV_Misc_Book_07")
         row.text:SetText("|cffffd200" .. s.title .. "|r")
         row.sub:SetText(string.format("%s · %s", run.dungeon or "?", date("%b %d", run.stop or run.start or 0)))
+        -- (0.44.6) in the wider lists, a tale you took part in says so
+        if not row.tsThere then
+            row.tsThere = UI.Font(row, "GameFontDisableSmall", "", "RIGHT")
+            row.tsThere:SetPoint("BOTTOMRIGHT", -22, 5)
+        end
+        row.tsThere:SetShown(state.filter ~= "mine" and TS:TookPart(run) == true)
+        row.tsThere:SetText("|cff9ac77ayou were there|r")
         if TS:NeedsMyVote(run) then row.right:SetText(TS:IsVotePending(run) and "|cffff9933Vote pending|r" or "|cffff9933vote|r") end
         row.tsArrow:SetTexture(state.expanded == run.id and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
     end, function(d)
@@ -392,9 +456,8 @@ local function build(p)
         local run = state.selected and TS.db.runs[state.selected]
         if run then TS:ShowVotePopup(run) end
     end)
-    p.voteBtn:SetPoint("TOPLEFT", 12, -8)
     p.voteBar = UI.Font(right, "GameFontNormalSmall", "", "LEFT")
-    p.voteBar:SetPoint("TOPLEFT", p.voteBtn, "BOTTOMLEFT", 2, -4)
+    p.voteBar:SetWordWrap(false)
     p.copyBtn = UI.Button(right, "Copy tale", 100, 22, function()
         local run = state.selected and TS.db.runs[state.selected]
         if run then TS:ShowCopyBox("A tale from " .. (run.dungeon or "?"), TS:TaleText(run)) end
@@ -404,7 +467,6 @@ local function build(p)
     -- and any others asked for with Another Telling. Flip between them; the one shown is the one the run opens to.
     local function cur() return state.selected and TS.db.runs[state.selected] end
     p.retell = UI.Button(right, "Another Telling", 120, 22, function() local run = cur(); if run then TS:ShowAnotherTelling(run) end end)
-    p.retell:SetPoint("TOPRIGHT", -12, -8)
     -- (0.44.5) the Company moved into the list on the left (click a tale to see who was in it); the floating
     -- Company panel that covered the tale's text is gone.
     -- Top right is two rows: [tabs] [Another Telling], and under them the line saying what is being read,
@@ -420,25 +482,26 @@ local function build(p)
         if type(key) == "number" then for i, k in ipairs(alts) do if k == key then nxt = alts[i % #alts + 1] end end end
         TS:ShowTelling(run, nxt, true)
     end)
-    p.tabOther:SetPoint("RIGHT", p.retell, "LEFT", -10, 0)
     p.tabCompany = UI.TabButton(right, "Company's Account", 140, 22, function() local run = cur(); if run then TS:ShowTelling(run, "company", true) end end)
-    p.tabCompany:SetPoint("RIGHT", p.tabOther, "LEFT", -4, 0)
     p.tabFirst = UI.TabButton(right, "First Telling", 110, 22, function() local run = cur(); if run then TS:ShowTelling(run, "first", true) end end)
-    p.tabFirst:SetPoint("RIGHT", p.tabCompany, "LEFT", -4, 0)
-    p.tellText = UI.Font(right, "GameFontNormalSmall", "", "RIGHT")
+    -- (0.44.6) the header is placed by TS.TaleHeaderLayout on every refresh (nothing is anchored to a neighbour):
+    -- row 1 [tabs, or one view selector when too narrow] ... [Discard][Favorite][Another Telling];
+    -- row 2 the line saying what is being read; row 3 the Company's Judgment when it applies. The page starts below.
+    p.viewSel = UI.Dropdown(right, 150, function() return p.viewOpts or {} end, function() return p.viewCur end, function(v)
+        for _, o in ipairs(p.viewOpts or {}) do if o.value == v and o.tab then o.tab:GetScript("OnClick")(o.tab) end end
+    end, "View")
+    p.viewSel:Hide()
+    p.tellText = UI.Font(right, "GameFontNormalSmall", "", "LEFT")
     p.tellText:SetWordWrap(false)
     -- (kept for keyboard-free stepping between other tellings)
     p.tellNext = UI.Button(right, ">", 22, 22, function() local run = cur(); if run then TS:StepTelling(run, 1) end end)
-    p.tellNext:SetPoint("RIGHT", p.tabFirst, "LEFT", -8, 0)
     p.tellPrev = UI.Button(right, "<", 22, 22, function() local run = cur(); if run then TS:StepTelling(run, -1) end end)
-    p.tellPrev:SetPoint("RIGHT", p.tellNext, "LEFT", -2, 0)
     -- Worth Remembering (a favorite), and Discard the Parchment (other tellings only)
     p.fav = UI.Button(right, "Favorite", 84, 20, function()
         local run = cur(); if not run then return end
         local key = TS:ShownTellingKey(run)
         if key ~= "preview" then TS:ToggleFavoriteTelling(run, key) end
     end)
-    p.fav:SetPoint("TOPRIGHT", p.retell, "BOTTOMRIGHT", 0, -6)
     p.fav:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT"); GameTooltip:SetText("Worth Remembering")
         GameTooltip:AddLine("Mark this telling as a favorite.", 1, 1, 1, true); GameTooltip:Show()
@@ -453,7 +516,6 @@ local function build(p)
         self.armed = nil; self:SetText("Discard")
         TS:DiscardTelling(run, key)
     end)
-    p.discard:SetPoint("RIGHT", p.fav, "LEFT", -4, 0)
     p.discard:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT"); GameTooltip:SetText("Discard the Parchment")
         GameTooltip:AddLine("Throw away this telling. The First Telling and the Company's Account can't be discarded.", 1, 1, 1, true); GameTooltip:Show()
@@ -524,9 +586,14 @@ local function refresh(p)
         p.page:SetPoint("BOTTOMRIGHT", -8, 40 + math.floor(UI.CARD_H * scale) + 8)
     end
     local runs = sortedRuns()
-    if not state.selected or not TS.db.runs[state.selected] then state.selected = runs[1] and runs[1].id end
-    if state.expanded and not TS.db.runs[state.expanded] then state.expanded = nil end
-    p.list:SetData(TS:TaleListRows(runs), "No tales yet. Run a dungeon, and the scribe will write it down.")
+    -- (0.44.6) the open tale stays open only while it is in the list being shown; otherwise the first one opens
+    local inList = false
+    for _, r in ipairs(runs) do if r.id == state.selected then inList = true break end end
+    if not inList then state.selected = runs[1] and runs[1].id end
+    if state.expanded and (not TS.db.runs[state.expanded] or state.expanded ~= state.selected) then state.expanded = nil end
+    local EMPTY = { mine = "No tales of yours yet. Run a dungeon, and the scribe will write it down.",
+        guild = "No guild tales yet.", others = "No guild tales from runs you missed." }
+    p.list:SetData(TS:TaleListRows(runs), next(TS.db.runs) and EMPTY[state.filter] or "No tales yet. Run a dungeon, and the scribe will write it down.")
     p.list:Select(state.selected)
     local run = state.selected and TS.db.runs[state.selected]
     for _, c in ipairs(p.cards) do c:Hide() end
@@ -564,41 +631,51 @@ local function refresh(p)
         local shown = key ~= "preview" and list[idx] and list[idx].tale
         if shown and shown.fav then label = label .. " |cffffd200*|r" end
         p.tellText:SetText(label or "")
-        p.tabFirst:Show(); p.tabCompany:Show(); p.tabOther:Show()
+        -- (0.44.6) only the tabs that apply are shown: the tale (and, once the company has judged, the version
+        -- before it), and Other Tellings only when there are some. Each tab is as wide as its label.
+        local tabs = {}
         if run.canon then
-            p.tabFirst:SetText(hasCompany and "Before Judgment" or "The Tale")
-            p.tabCompany:SetText("The Tale")
-            p.tabCompany:SetShown(hasCompany)
+            if hasCompany then
+                p.tabCompany:SetText("The Tale"); tabs[#tabs + 1] = { p.tabCompany, "company" }
+                p.tabFirst:SetText("Before Judgment"); tabs[#tabs + 1] = { p.tabFirst, "first" }
+            else
+                p.tabFirst:SetText("The Tale"); tabs[#tabs + 1] = { p.tabFirst, "first" }
+            end
         else
-            p.tabFirst:SetText("First Telling"); p.tabCompany:SetText("Company's Account")
+            p.tabFirst:SetText("First Telling"); tabs[#tabs + 1] = { p.tabFirst, "first" }
+            if hasCompany then p.tabCompany:SetText("Company's Account"); tabs[#tabs + 1] = { p.tabCompany, "company" } end
         end
-        -- (0.44.5) a hidden tab leaves no gap: the first tab sits next to whichever tab is shown
-        p.tabFirst:ClearAllPoints()
-        p.tabFirst:SetPoint("RIGHT", p.tabCompany:IsShown() and p.tabCompany or p.tabOther, "LEFT", -4, 0)
+        if nAlt > 0 then p.tabOther:SetText("Other Tellings (" .. nAlt .. ")"); tabs[#tabs + 1] = { p.tabOther, "other" } end
         p.tabFirst:SetSelected(key == "first")
         p.tabCompany:SetSelected(key == "company")
         p.tabOther:SetSelected(type(key) == "number")
-        p.tabCompany:SetAlpha(hasCompany and 1 or 0.35); p.tabCompany:SetEnabled(hasCompany)
-        p.tabOther:SetText(nAlt > 0 and ("Other Tellings (" .. nAlt .. ")") or "Other Tellings")
-        p.tabOther:SetAlpha(nAlt > 0 and 1 or 0.35); p.tabOther:SetEnabled(nAlt > 0)
-        local many = type(key) == "number" and nAlt > 1
-        p.tellPrev:SetShown(many); p.tellNext:SetShown(many)
-        p.fav:SetShown(key ~= "preview")
+        for _, t in ipairs({ p.tabFirst, p.tabCompany, p.tabOther }) do t:SetAlpha(1); t:SetEnabled(true) end
+        p.viewOpts = {}
+        for _, t in ipairs(tabs) do p.viewOpts[#p.viewOpts + 1] = { text = t[1]:GetText(), value = t[2], tab = t[1] } end
+        p.viewCur = type(key) == "number" and "other" or key
+        p.headTabs = tabs
+        p.headMany = type(key) == "number" and nAlt > 1
         p.fav:SetText((shown and shown.fav) and "Favorited" or "Favorite")
-        p.discard:SetShown(type(key) == "number")
-        -- (0.44.5) the line saying what is being read sits on the second row, left of Discard / Favorite
-        p.tellText:ClearAllPoints()
-        local anchor = p.discard:IsShown() and p.discard or (p.fav:IsShown() and p.fav or p.retell)
-        if anchor == p.retell then p.tellText:SetPoint("TOPRIGHT", p.retell, "BOTTOMRIGHT", 0, -10)
-        else p.tellText:SetPoint("RIGHT", anchor, "LEFT", -8, 0) end
-        p.tellText:SetPoint("LEFT", p.tabFirst, "LEFT", 0, 0)
+        p.headFav = key ~= "preview"
+        p.headDiscard = type(key) == "number"
     end
     if not run then
+        p.headTabs, p.headMany, p.headFav, p.headDiscard = {}, false, false, false
+        p.voteBar:Hide()
+        TS:PlaceTaleHeader(p, false)
         p.title:SetText(""); p.subtitle:SetText(""); p.votes:SetText(""); p.cap:SetText("")
         for _, fs in ipairs(p.paraFS) do fs:Hide() end
         for _, r in ipairs(p.rules) do r:Hide() end
         return
     end
+    -- the Company's Judgment line (its own header row when it applies)
+    local pugs = TS:Pugs(run)
+    local status, vlabel, reviewed = TS:VoteStatus(run)
+    if status then
+        p.voteBtn:SetText(vlabel)
+        p.voteBar:SetText("|cffffd200The Company's Judgment|r  ·  " .. reviewed .. " of " .. #pugs .. " reviewed" .. (status == "closed" and "  ·  voting closed" or (status == "sealed" and "  ·  sealed (votes now are yours alone)" or "")))
+    end
+    TS:PlaceTaleHeader(p, status and true or false, status ~= "closed")
     local s = TS:Story(run)
     TS:DrawTale(p, run, s)
     if p.cardRun ~= run.id then p.cardRun, p.cardPage = run.id, 1 end
@@ -639,29 +716,121 @@ local function refresh(p)
     else
         p.cardCount:SetText("")
     end
-    local pugs = TS:Pugs(run)
     local parts = {}
     for _, pug in ipairs(TS:PugsAll(run)) do
         local res, n = TS:VoteSummary(run, pug)
         if (n or 0) > 0 then parts[#parts + 1] = TS.short(pug) .. ": " .. res .. " (" .. n .. (n == 1 and " voter)" or " voters)") end
     end
     p.votes:SetText(#parts > 0 and ("Votes: " .. table.concat(parts, ", ")) or "")
-    local status, label, reviewed = TS:VoteStatus(run)
-    if status then
-        p.voteBtn:SetText(label)
-        p.voteBtn:SetShown(status ~= "closed")
-        p.voteBar:SetText("|cffffd200The Company's Judgment|r  ·  " .. reviewed .. " of " .. #pugs .. " reviewed" .. (status == "closed" and "  ·  voting closed" or (status == "sealed" and "  ·  sealed (votes now are yours alone)" or "")))
-        p.voteBar:ClearAllPoints()
-        if status == "closed" then p.voteBar:SetPoint("TOPLEFT", p.right, "TOPLEFT", 16, -14) else p.voteBar:SetPoint("TOPLEFT", p.voteBtn, "BOTTOMLEFT", 2, -4) end
-        p.voteBar:Show()
-    else
-        p.voteBtn:Hide(); p.voteBar:Hide()
+end
+
+-- (0.44.6) The header above the page, laid out from the controls that are visible, at the pane's width W.
+-- left: the tab buttons (or, when they don't fit beside the actions, one view selector), plus < > when stepping
+-- through several other tellings; right: the actions. If even the selector doesn't fit beside the actions, the
+-- actions take a row of their own (and wrap if they must). Then the caption row, then the judgment row.
+-- Returns { rects = { {name, x, y, w, h}... }, collapsed = bool, height = H }, all inside 0..W; nothing overlaps.
+local PAD, GAP, ROW = 12, 4, 22
+function TS.TaleHeaderLayout(W, tabs, actions, opts)
+    opts = opts or {}
+    local rects, y = {}, 8
+    local function sum(list) local t = 0; for i, it in ipairs(list) do t = t + it.w + (i > 1 and GAP or 0) end return t end
+    local inner = W - 2 * PAD
+    local acts = actions
+    local aw = sum(acts)
+    local left = {}
+    for _, t in ipairs(tabs) do left[#left + 1] = t end
+    if opts.many then left[#left + 1] = { name = "prev", w = 22 }; left[#left + 1] = { name = "next", w = 22 } end
+    local collapsed = false
+    if #tabs > 0 and sum(left) + (aw > 0 and 12 + aw or 0) > inner then
+        collapsed = true
+        local selW = math.max(90, math.min(160, inner - (aw > 0 and 12 + aw or 0)))
+        left = { { name = "selector", w = selW } }
+        if opts.many and selW + 2 * (22 + GAP) + (aw > 0 and 12 + aw or 0) <= inner then
+            left[2] = { name = "prev", w = 22 }; left[3] = { name = "next", w = 22 }
+        end
     end
+    local lw = sum(left)
+    local x = PAD
+    for _, it in ipairs(left) do
+        local w = math.min(it.w, W - PAD - x)
+        rects[#rects + 1] = { name = it.name, x = x, y = y, w = w, h = ROW }; x = x + w + GAP
+    end
+    if aw > 0 then
+        if #left > 0 and lw + 12 + aw > inner then y = y + ROW + 4 end      -- actions on their own row
+        -- right-aligned, wrapping to further rows only if a row can't hold them
+        local rowItems, rows = {}, {}
+        local function flush() if #rowItems > 0 then rows[#rows + 1] = rowItems; rowItems = {} end end
+        for _, it in ipairs(acts) do
+            if #rowItems > 0 and sum(rowItems) + GAP + it.w > inner then flush() end
+            rowItems[#rowItems + 1] = it
+        end
+        flush()
+        for ri, r in ipairs(rows) do
+            local rx = W - PAD - math.min(sum(r), inner)
+            for _, it in ipairs(r) do
+                local w = math.min(it.w, W - PAD - rx)
+                rects[#rects + 1] = { name = it.name, x = rx, y = y, w = w, h = ROW }; rx = rx + w + GAP
+            end
+            if ri < #rows then y = y + ROW + 4 end
+        end
+    end
+    if #left > 0 or aw > 0 then y = y + ROW + 6 end
+    if opts.caption then rects[#rects + 1] = { name = "caption", x = PAD, y = y, w = inner, h = 14 }; y = y + 14 + 6 end
+    if opts.vote then
+        local vx = PAD
+        if opts.voteBtn then rects[#rects + 1] = { name = "voteBtn", x = PAD, y = y, w = 130, h = ROW }; vx = PAD + 130 + 8 end
+        rects[#rects + 1] = { name = "voteBar", x = vx, y = y + 4, w = math.max(10, W - PAD - vx), h = 14 }
+        y = y + ROW + 6
+    end
+    return { rects = rects, collapsed = collapsed, height = y }
+end
+
+local function labelW(b)
+    local w = b.text and b.text:GetStringWidth() or (b.GetTextWidth and b:GetTextWidth())
+    if not w or w <= 0 then w = #((b:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) * 7 end
+    return math.ceil(w) + 24
+end
+
+function TS:PlaceTaleHeader(p, vote, voteBtn)
+    local W = p.right:GetWidth() or 0
+    if W <= 0 then W = (p:GetWidth() or 900) - (TS.db.settings.talesListHidden and 0 or 298) end
+    local run = state.selected and TS.db.runs[state.selected]
+    local tabs, frames = {}, { selector = p.viewSel, prev = p.tellPrev, next = p.tellNext, retell = p.retell,
+        fav = p.fav, discard = p.discard, caption = p.tellText, voteBtn = p.voteBtn, voteBar = p.voteBar }
+    for _, t in ipairs(p.headTabs or {}) do
+        tabs[#tabs + 1] = { name = "tab:" .. t[2], w = math.max(64, labelW(t[1])) }
+        frames["tab:" .. t[2]] = t[1]
+    end
+    local acts = {}
+    if run and p.headDiscard then acts[#acts + 1] = { name = "discard", w = math.max(70, labelW(p.discard)) } end
+    if run and p.headFav then acts[#acts + 1] = { name = "fav", w = math.max(84, labelW(p.fav)) } end
+    if run then acts[#acts + 1] = { name = "retell", w = math.max(120, labelW(p.retell)) } end
+    local L = TS.TaleHeaderLayout(W, tabs, acts, { many = p.headMany, caption = run ~= nil and (p.tellText:GetText() or "") ~= "", vote = vote, voteBtn = voteBtn })
+    p.headLayout, p.headWidth = L, W
+    for _, f in ipairs({ p.tabFirst, p.tabCompany, p.tabOther, p.viewSel, p.tellPrev, p.tellNext, p.retell, p.fav, p.discard, p.tellText, p.voteBtn, p.voteBar }) do
+        f:Hide()
+    end
+    for _, r in ipairs(L.rects) do
+        local f = frames[r.name]
+        if f then
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", p.right, "TOPLEFT", r.x, -r.y)
+            f:SetSize(r.w, r.h)
+            f:Show()
+        end
+    end
+    if L.collapsed and p.viewSel.Refresh then p.viewSel:Refresh() end
+    -- the page begins under the header, so the title never shares a row with a button
+    p.page:SetPoint("TOPLEFT", 8, -(L.height + 2))
 end
 
 -- open the chronicle at a run (from a tale link in chat)
 function TS:SelectTale(runId)
-    state.filter = "all"
+    -- (0.44.6) keep the list being shown when the tale is in it; else the narrowest list that has it
+    local run = TS.db.runs[runId]
+    if run and not TS:TaleInFilter(run) then
+        state.filter = TS:TaleInFilter(run, "mine") and "mine" or (TS:TaleInFilter(run, "guild") and "guild" or "all")
+    end
     state.selected = runId
 end
 

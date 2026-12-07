@@ -97,7 +97,7 @@ function TS:CardBack(card, holder)
     elseif card.c == "kicks" then
         out.rowsTitle = "Spells cut off"
         for _, pr in ipairs(sortedPairs(m and m.stats and m.stats.kickBy)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end
-        local heals = TS.InterruptedHeals and m and TS.InterruptedHeals(m.stats.kickBy) or 0
+        local heals = TS.InterruptedHeals and m and m.stats and TS.InterruptedHeals(m.stats.kickBy) or 0   -- (0.44.6) a member saved without stats
         if heals > 0 then out.facts[#out.facts + 1] = heals .. " of them the enemy's healing" end
     elseif card.c == "purge" or card.c == "dispelboth" or card.c == "dispels" then
         -- (0.39) what each kind removed, every spell named. (0.40) Each card shows only its own kind; only Bane of

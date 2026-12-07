@@ -119,12 +119,12 @@ local function front(f)
     f.level:SetPoint("TOP", f.title, "BOTTOM", 0, -1)
     f.level:SetWidth(132)
     f.level:SetWordWrap(false)
+    -- (0.44.6) under the title and rarity: the fact that earned the card first, then its description (quieter)
     f.label = UI.Font(f, "GameFontDisableSmall", "", "CENTER")
-    f.label:SetPoint("TOP", f.level, "BOTTOM", 0, -2)
     f.label:SetWidth(132)
     f.label:SetWordWrap(true)
     f.stat = UI.Font(f, "GameFontHighlightSmall", "", "CENTER")
-    f.stat:SetPoint("TOP", f.label, "BOTTOM", 0, -4)
+    f.stat:SetPoint("TOP", f.level, "BOTTOM", 0, -4)
     f.stat:SetWidth(132)
     f.stat:SetWordWrap(true)
     f.quote = f:CreateFontString(nil, "OVERLAY", UI.STORY_FONT.cardSm)
@@ -300,10 +300,11 @@ local function back(f)
     -- (0.44) the two-column back (Glass Cannon)
     b.cols = {}
     for k = 1, 2 do
-        local x, w = (k == 1) and 12 or 82, (k == 1) and 62 or 56
+        -- (0.44.6) two equal columns either side of the divider; the totals are the larger figures
+        local x, w = (k == 1) and 12 or 81, 60
         local col = { x = x }
         col.head = UI.Font(b, "GameFontNormalSmall", "", "LEFT"); col.head:SetWidth(w); col.head:SetWordWrap(false)
-        col.big = UI.Font(b, "GameFontHighlight", "", "LEFT"); col.big:SetWidth(w); col.big:SetWordWrap(false)
+        col.big = UI.Font(b, "GameFontHighlightMedium", "", "LEFT"); col.big:SetWidth(w); col.big:SetWordWrap(false)
         -- (0.44.5) the items wrap: one no-wrap string of several lines showed only "Blizzard..." in the game
         col.items = UI.Font(b, "GameFontHighlightSmall", "", "LEFT"); col.items:SetWidth(w); col.items:SetWordWrap(true)
         col.items:SetSpacing(0)
@@ -322,6 +323,12 @@ local function back(f)
     b.measure:SetWordWrap(true)
     b.hint = UI.Font(b, "GameFontDisableSmall", "click to turn back", "CENTER")
     b.hint:SetPoint("BOTTOM", 0, 8)
+    -- (0.44.6) the turn-over mark sits in the same corner on both sides
+    b.flipIcon = b:CreateTexture(nil, "OVERLAY")
+    b.flipIcon:SetSize(12, 12)
+    b.flipIcon:SetPoint("BOTTOMRIGHT", -9, 8)
+    b.flipIcon:SetTexture("Interface\\Buttons\\UI-RefreshButton")
+    b.flipIcon:SetAlpha(0.55)
     b:Hide()
     f.back = b
 end
@@ -492,10 +499,12 @@ local function lineHeight(fs)
     local lines = (fs.GetNumLines and fs:GetNumLines()) or 1
     return (fs:GetStringHeight() or 10) / math.max(1, lines)
 end
+-- (0.44.6) Option A order: title, rarity, the fact that earned it, then the description
 local function placeStat(f)
-    f.stat:ClearAllPoints()
-    if f.label:IsShown() and (f.label:GetText() or "") ~= "" then f.stat:SetPoint("TOP", f.label, "BOTTOM", 0, -4)
-    else f.stat:SetPoint("TOP", f.level, "BOTTOM", 0, -6) end
+    f.stat:ClearAllPoints(); f.label:ClearAllPoints()
+    f.stat:SetPoint("TOP", f.level, "BOTTOM", 0, -4)
+    if (f.stat:GetText() or "") ~= "" then f.label:SetPoint("TOP", f.stat, "BOTTOM", 0, -3)
+    else f.label:SetPoint("TOP", f.level, "BOTTOM", 0, -4) end
 end
 local function fit(f)
     maxLines(f.title, 2)
@@ -562,8 +571,10 @@ function UI.SetCard(f, card, holder, info, count, copies)
     -- level shows its rarity only (never a guessed level)
     local lvl = TS:CardLevel(card, holder)
     f.levelNum = lvl
-    f.level:SetText(qual.hex .. qual.name .. (lvl and (" · Level " .. lvl) or "") .. "|r")
     local at60 = lvl and lvl >= (TS.LEGENDARY_LEVEL or 60)
+    -- (0.44.6) the level is shown once: the "60" seal says it for a card earned at 60, the line under the title
+    -- says it otherwise
+    f.level:SetText(qual.hex .. qual.name .. ((lvl and not at60) and (" · Level " .. lvl) or "") .. "|r")
     f.seal:SetVertexColor(gold[1], gold[2], gold[3], 1)
     f.sealText:SetText("|cffffd27a" .. (TS.LEGENDARY_LEVEL or 60) .. "|r")
     f.seal:SetShown(at60 and true or false); f.sealFace:SetShown(at60 and true or false); f.sealText:SetShown(at60 and true or false)
@@ -628,7 +639,7 @@ function UI.SetCard(f, card, holder, info, count, copies)
         if i <= n then
             pip:ClearAllPoints()
             pip:SetPoint("BOTTOM", f, "BOTTOM", (i - (n + 1) / 2) * 11, 11)
-            pip:SetVertexColor(c[1], c[2], c[3], 1)
+            pip:SetVertexColor(c[1], c[2], c[3], 0.6)   -- (0.44.6) quieter: the rarity line and colours carry it
             pip:Show()
         else
             pip:Hide()
@@ -675,6 +686,9 @@ function UI.SetCard(f, card, holder, info, count, copies)
     -- (0.44.5) a long phrase ("most damage, most deaths") steps down once more, so it sits on one line
     local bigLen = data.big and #data.big or 0
     b.big:SetFontObject(bigLen > 18 and "GameFontHighlightSmall" or (bigLen > 10 and "GameFontHighlight" or "GameFontHighlightLarge"))
+    -- (0.44.6) on a two-column back the columns' totals are the focal figures; the line above them only says how
+    -- the card is earned, so it is quieter
+    if data.cols then b.big:SetFontObject("GameFontNormalSmall") end
     maxLines(b.big, 2)
     b.unit:SetText(data.unit or "")
     maxLines(b.unit, 2)
@@ -814,9 +828,9 @@ function UI.SetCard(f, card, holder, info, count, copies)
             col.shownItems = n
             col.head:ClearAllPoints(); col.head:SetPoint("TOPLEFT", b, "TOPLEFT", col.x, -y)
             col.big:ClearAllPoints(); col.big:SetPoint("TOPLEFT", b, "TOPLEFT", col.x, -(y + 12))
-            col.items:ClearAllPoints(); col.items:SetPoint("TOPLEFT", b, "TOPLEFT", col.x, -(y + 28))
+            col.items:ClearAllPoints(); col.items:SetPoint("TOPLEFT", b, "TOPLEFT", col.x, -(y + 30))
             col.head:Show(); col.big:Show(); col.items:SetShown(n > 0)
-            colH = math.max(colH, 28 + math.ceil(h))
+            colH = math.max(colH, 30 + math.ceil(h))
         else col.head:Hide(); col.big:Hide(); col.items:Hide() end
     end
     b.colDiv:SetShown(colH > 0)

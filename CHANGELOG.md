@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.44.6
+- Tales, top right: the header is laid out fresh from what's showing each time. Tabs are as wide as their words and appear only when they apply (no empty Company's Account or Other Tellings); Another Telling, Favorite and Discard are actions grouped on the right (on a row of their own when the pane is narrow); the line saying what you're reading has its own row; and the tale's title starts under all of it, so nothing overlaps at any window width. When the pane is too narrow for the tabs, they become one View dropdown.
+- Tales filters, by who was there rather than who wrote it down:
+  - My Tales (the default): every run this character was in, whoever recorded it, guild or not.
+  - Guild Tales: every guild run, yours included.
+  - Tales You Missed: guild runs you weren't in. An old tale saved without its company stays in Guild Tales but isn't counted as missed.
+  - All tales: everything on this account, your other characters' and other guilds' runs included.
+  - Hover a filter for what it lists. "Told by" stays on each row, and in the other lists a "you were there" mark shows on tales you took part in. Switching lists keeps the open tale if it's in the new list; otherwise the first one opens (or a message says the list is empty).
+  - Matching is by character (and, for runs from now on, by the character's game ID, so a rename still counts); older tales are read as they are, never rewritten. Nobody else needs the addon for you to be counted.
+- Cards, front: title, then rarity, then the fact that earned it, then its description. The level is shown once (the "60" seal for a card earned at 60, otherwise on the rarity line), and the rarity pips are quieter.
+- Cards, back: on two-column backs (Glass Cannon) the two totals are the large figures, in two equal, aligned columns, with the line above them quieter; the turn-over mark is in the same corner as on the front. The tooltip still has the full breakdown.
+- Fixed: the Kicks card back could fail to draw for a member saved without stats.
 ## 0.44.5
 - Tales list: click a tale to open it and drop its company down under it (a line per member with a Cards button; click a name for their adventure profile). Click the open tale again (or its +/- mark) to fold the company away.
 - Tales, top right: the Company button and its floating panel are gone (the list does that now), so nothing covers the tale's text. The tabs sit together with no gap, Another Telling at the end; the line saying what you're reading sits on the row below, beside Discard and a Favorite button (it was a tiny star).

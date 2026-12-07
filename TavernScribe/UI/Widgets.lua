@@ -245,7 +245,11 @@ function UI.Dropdown(parent, width, options, getValue, setValue, defaultText)
         dd:SetupMenu(function(_, root)
             local opts = options()
             for _, opt in ipairs(opts) do
-                root:CreateRadio(opt.text, function() return getValue() == opt.value end, function() setValue(opt.value) end, opt.value)
+                local r = root:CreateRadio(opt.text, function() return getValue() == opt.value end, function() setValue(opt.value) end, opt.value)
+                -- (0.44.6) an option may carry a one-line explanation
+                if opt.tooltip and type(r) == "table" and r.SetTooltip then
+                    r:SetTooltip(function(tip) tip:SetText(opt.text); tip:AddLine(opt.tooltip, 1, 1, 1, true) end)
+                end
             end
             -- safety net if the game's menu ever opens for a long list: cap it and let it scroll
             if #opts > UI.MENU_MAX_ROWS and root.SetScrollMode then pcall(root.SetScrollMode, root, UI.MENU_MAX_ROWS * 20) end

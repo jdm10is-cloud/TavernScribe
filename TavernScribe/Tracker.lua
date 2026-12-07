@@ -40,7 +40,7 @@ function TS:AddMember(unit)
     m.faction = info.faction or m.faction
     if UnitGUID then
         local g = UnitGUID(unit)
-        if g and not TS.secret(g) then run.guids[g] = info.name end
+        if g and not TS.secret(g) then run.guids[g] = info.name; if g:find("^Player") then m.guid = g end end -- (0.44.6) kept: who took part
         local pet = unit == "player" and "pet" or unit:gsub("^(%a+)(%d+)$", "%1pet%2")
         local pg = UnitGUID(pet)
         if pg and not TS.secret(pg) then run.guids[pg] = info.name end
