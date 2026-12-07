@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.9
+
+- A player's cleansing totems now count toward their cleanses. Every removal the combat log shows a totem they dropped perform on a party member counts, including each tick that removed an aura. These feed The Cure-All, Blessed Are the Clean, the rarity steps and the profile and collection counts. The card back lists them as "<aura> (totem)" and says "Cleansed N, of which by totems M". Only totems seen being summoned by that player are credited; nothing is estimated. Blizzard's meter number is unchanged, and old tales without totem data read as before.
+
 ## 0.44.8
 
 - Blessed Are the Clean now replaces The Cure-All and Power Stripped Away for the same person in the same run. New runs award only the combo. Old tales still keep the stored cards but no longer show them, so tales, card strips, profiles, Deeds, the Collection, reputation and the vote popup all count the same way.

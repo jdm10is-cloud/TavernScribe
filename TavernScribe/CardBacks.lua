@@ -171,12 +171,17 @@ function TS:CardBack(card, holder)
         if nu > 0 then
             out.facts[#out.facts + 1] = "|cff9a9a9a+" .. nu .. " more on the meter's Dispels, not sorted: " .. table.concat(names, ", ", 1, math.min(3, #names)) .. (#names > 3 and ", ..." or "") .. "|r"
         end
-        -- (0.44.8) a cleansing totem's removals: Blizzard's meter doesn't credit them to the shaman, so they come only
-        -- from the combat log (when the game shares it) and are listed apart, never added to the card's number
+        -- (0.44.9) a cleansing totem's removals count as its shaman's cleanses (from the combat log; Blizzard's meter
+        -- leaves them out). The split is spelled out so the number can be checked against the meter.
         local tc = 0
-        for _, n in pairs(s.totemCleanseBy or {}) do tc = tc + n end
+        for _, n in pairs(s.totemCleanseBy or {}) do if type(n) == "number" then tc = tc + n end end
         if card.c ~= "purge" and tc > 0 then
-            out.facts[#out.facts + 1] = "|cff9a9a9aTotems also cleansed " .. tc .. " (not on the meter, not in the number)|r"
+            local nc = tonumber((card.st or ""):match("(%d+) cleansed")) or tonumber((card.st or ""):match("^(%d+) cleanses"))
+            if s.totemCleansed and nc then
+                out.facts[#out.facts + 1] = "|cff9a9a9aCleansed " .. nc .. ", of which by totems " .. tc .. " (each totem tick that removed something; totems aren't on the meter)|r"
+            else
+                out.facts[#out.facts + 1] = "|cff9a9a9aTotems also cleansed " .. tc .. " (not in this card's number)|r"
+            end
         end
     elseif card.c == "repair" then
         -- (0.40) the wear first, then the bill: only a bill that belongs to this expedition alone

@@ -412,6 +412,15 @@ function TS:ComputeAwardsInScope(run)
     -- (0.39) dispels in two kinds: afflictions cleansed from the company, and the enemy's enchantments stripped.
     for _, m in pairs(run.members) do
         local purged, cleansed, pBy, cBy, uBy = TS.DispelSplit(m.stats.dispelBy)
+        -- (0.44.9) a player's cleansing totems count as their cleanses: every removal the combat log showed a totem we saw
+        -- them drop perform on a party member (each tick that removed an aura; ticks that removed nothing aren't logged).
+        -- Listed as "<aura> (totem)" so the split stays visible. Recomputed from the saved logs each time, never added twice.
+        local tc = 0
+        for aura, n in pairs(m.stats.totemCleanseBy or {}) do
+            if type(n) == "number" and n > 0 then cBy = cBy or {}; cBy[aura .. " (totem)"] = n; tc = tc + n end
+        end
+        cleansed = cleansed + tc
+        m.stats.totemCleansed = tc > 0 and tc or nil
         m.stats.cleansed, m.stats.purged, m.stats.cleanseBy, m.stats.purgeBy, m.stats.unknownDispelBy = cleansed, purged, cBy, pBy, uBy
         -- unfamiliar names, gathered for the catalogue
         if uBy and TS.db then
