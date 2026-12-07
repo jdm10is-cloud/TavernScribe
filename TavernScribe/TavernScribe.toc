@@ -2,7 +2,7 @@
 ## Title: TavernScribe
 ## Notes: Tales of your dungeon runs, collectible award cards, and a memory for the adventurers you meet. A GuildWorks companion that also works on its own.
 ## Author: TavernScribe
-## Version: 0.44.9
+## Version: 0.44.10
 ## SavedVariables: TavernScribeDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: TavernScribe_Toggle

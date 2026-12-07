@@ -77,7 +77,7 @@ function TS:TaleText(run)
         local def = TS.CARDS[c.c]
         local m = run.members[c.who]
         if def then
-            out[#out + 1] = string.format("[%s%s] %s: %s (%s)", TS.QUALITY[c.q].name, c.s and ", Shiny" or "",
+            out[#out + 1] = string.format("[%s%s] %s: %s (%s)", TS.QUALITY[TS:ShownQ(c)].name, c.s and ", Shiny" or "",
                 TS:CardTitle(def, m and m.class), c.who == "group" and "the whole company" or TS.short(c.who), c.st or def.label)
         end
     end
@@ -304,17 +304,29 @@ end
 -- member's name ends before "(you)", which ends before Cards. Longer text is cut with "..." instead of running over.
 UI.TALE_ROW_W = 264   -- the list's row width (290 panel - insets - scroll bar), when the row can't say yet
 local function rowWidth(w) return (type(w) == "number" and w > 100) and w or UI.TALE_ROW_W end
-function TS.TaleRowLayout(rowW, thereW)
+-- (0.44.10) line 2 (dungeon · date) has the whole width up to the +/- button: nothing else sits on it. "You were
+-- there" is a small tick at the end of line 1 (tooltip says it), left of any vote note; the title is cut before it.
+-- The title is the only thing ever cut. there: the tick is shown; rw: the vote note's width.
+UI.TALE_TICK = 12
+function TS.TaleRowLayout(rowW, there, rw)
     rowW = rowWidth(rowW)
-    local arrowL = rowW - 6 - 12              -- the +/- button: 12 wide, 6 from the edge
-    local thereR = arrowL - 4                 -- "you were there" ends 4 before it
+    local arrowL = rowW - 6 - 12              -- the +/- button: 12 wide, 6 from the edge (line 2)
     local subL = 36
-    -- narrow rows: the dungeon line keeps at least half the room (up to 60); "you were there" is cut with "..."
-    local room = thereR - subL - 8
-    if thereW and thereW > 0 then thereW = math.max(0, math.min(thereW, room - math.min(60, math.floor(room / 2)))) end
-    local thereL = (thereW and thereW > 0) and (thereR - thereW) or nil
-    local subR = (thereL and thereL - 8) or (arrowL - 4)
-    return { rowW = rowW, arrowL = arrowL, thereR = thereR, thereL = thereL, thereW = thereW, subL = subL, subW = math.max(0, subR - subL) }
+    local topR = rowW - 6 - ((rw or 0) > 0 and rw + 6 or 0)   -- line 1 ends here (before the vote note)
+    local tickL = (there and there ~= 0) and (topR - UI.TALE_TICK) or nil
+    local titleR = (tickL and tickL - 4) or topR
+    return { rowW = rowW, arrowL = arrowL, thereR = arrowL - 4, subL = subL, subW = math.max(0, arrowL - 4 - subL),
+        tickL = tickL, tickR = tickL and topR, topR = topR, titleW = math.max(1, titleR - subL) }
+end
+-- the dungeon · date text that fits a width: the date is always whole; a very long dungeon name is shortened
+-- ("Scarlet Monastery - Graveyard" -> "SM - Graveyard"), never cut off mid-line
+function TS.TaleSubFit(run, fits)
+    local full = TS.TaleSubText(run)
+    if not fits or fits(full) then return full end
+    local d = run.dungeon or "?"
+    local head, tail = d:match("^(.-)%s+%-%s+(.+)$")
+    local short = head and (head:gsub("(%a)%a*%s*", "%1") .. " - " .. tail) or d:gsub("(%a)%a*%s*", "%1")
+    return TS.TaleSubText({ dungeon = short, stop = run.stop, start = run.start })
 end
 function TS.TaleMemberLayout(rowW, youW)
     rowW = rowWidth(rowW)
@@ -383,10 +395,10 @@ local function build(p)
             row.tsYou = UI.Font(row, "GameFontDisableSmall", "", "RIGHT")
             row.tsYou:SetPoint("RIGHT", row.tsCards, "LEFT", -6, 0)
             row.tsYou:SetWordWrap(false)
-            -- "you were there", right of the dungeon line and left of the +/- button
-            row.tsThere = UI.Font(row, "GameFontDisableSmall", "", "RIGHT")
-            row.tsThere:SetPoint("BOTTOMRIGHT", -22, 5)
-            row.tsThere:SetWordWrap(false)
+            -- (0.44.10) "you were there": a small tick at the end of the title line (tooltip says it)
+            row.tsThere = row:CreateTexture(nil, "OVERLAY")
+            row.tsThere:SetSize(UI.TALE_TICK, UI.TALE_TICK)
+            row.tsThere:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
             -- the dungeon line has a left edge and a width only (set below), so it can't run under what's right of it
             row.sub:ClearAllPoints(); row.sub:SetPoint("BOTTOMLEFT", 36, 4)
             local sf = taleSubFont()
@@ -419,19 +431,20 @@ local function build(p)
         local s = TS:Story(run)
         row.icon:SetTexture(run.kind == "guild" and "Interface\\Icons\\INV_Misc_Book_09" or "Interface\\Icons\\INV_Misc_Book_07")
         row.text:SetText("|cffffd200" .. s.title .. "|r")
-        row.sub:SetText(TS.TaleSubText(run))
-        -- (0.44.6) in the wider lists, a tale you took part in says so
+        -- (0.44.6) in the wider lists, a tale you took part in says so (0.44.10: a tick on line 1, not on line 2)
         local there = state.filter ~= "mine" and TS:TookPart(run) == true
-        row.tsThere:SetText(there and "|cff9ac77ayou were there|r" or "")
         row.tsThere:SetShown(there)
-        local L = TS.TaleRowLayout(row:GetWidth(), there and (row.tsThere:GetStringWidth() or 0) or 0)
-        row.sub:SetWidth(L.subW)
-        if there then row.tsThere:SetWidth(L.thereW or 0) end
-        row.tsLayout = L
         if TS:NeedsMyVote(run) then row.right:SetText(TS:IsVotePending(run) and "|cffff9933Vote pending|r" or "|cffff9933vote|r") end
-        -- (0.44.8) the title ends before the vote note at the top right (cut with "..." when long)
         local rw = (row.right:GetText() or "") ~= "" and (row.right:GetStringWidth() or 0) or 0
-        L.titleW = math.max(40, L.rowW - 6 - (rw > 0 and rw + 6 or 0) - 36)
+        local L = TS.TaleRowLayout(row:GetWidth(), there, rw)
+        row.sub:SetWidth(L.subW)
+        row.sub:SetText(TS.TaleSubFit(run, function(s) row.sub:SetText((s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))); return (row.sub:GetStringWidth() or 0) <= L.subW end))
+        if there then row.tsThere:ClearAllPoints(); row.tsThere:SetPoint("TOPLEFT", L.tickL, -5) end
+        row.tsLayout = L
+        row.onEnter = there and function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("You were there"); GameTooltip:Show()
+        end or nil
+        -- the title ends before the tick and the vote note at the top right (cut with "..." when long)
         row.text:ClearAllPoints(); row.text:SetPoint("TOPLEFT", 36, -4)
         row.text:SetWidth(L.titleW)
         row.tsArrow:SetTexture(state.expanded == run.id and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")

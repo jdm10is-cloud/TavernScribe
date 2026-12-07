@@ -811,7 +811,7 @@ function Plan:significanceRaw()
     self.sig, self.sigWhy, self.voteOf = {}, {}, {}
     local function cardWeight(c)
         local def = TS.CARDS[c.c] or {}
-        local v = QW[c.q or def.quality or 1] or 1
+        local v = QW[TS:ShownQ(c)] or 1
         if (fav.cards and fav.cards[c.c]) or (fav.kinds and fav.kinds[def.kind or ""]) then v = v * 1.5 end
         return v, def.ladder or c.c
     end

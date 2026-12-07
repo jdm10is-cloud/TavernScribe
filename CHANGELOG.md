@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.44.10
+
+- The Shocker is now harder everywhere, old cards included. Cards awarded before 0.44.8 kept the rarity the old steps (10/20/30/40/60) gave them, so a 67-interrupt run still showed Legendary. Every Shocker is now shown on the current steps for its run's length: the card face, gems, border, tooltip, collection (best copy, rarity filter, Legendary count), history list, profile, tale text and the "New Tier" badge. Saved awards are not rewritten. A card can show lower than it was saved, never higher. If the run isn't saved any more, the base steps apply. If the class is unknown (a Mage's steps differ), the card shows as saved.
+- Tales list: the dungeon · date line now has its own full line and is never cut off. "You were there" is a small tick at the end of the title line, with a tooltip. Only the title is ever shortened. If a dungeon name were ever too long, it is abbreviated (SM - Graveyard) and the date stays whole.
+
 ## 0.44.9
 
 - A player's cleansing totems now count toward their cleanses. Every removal the combat log shows a totem they dropped perform on a party member counts, including each tick that removed an aura. These feed The Cure-All, Blessed Are the Clean, the rarity steps and the profile and collection counts. The card back lists them as "<aura> (totem)" and says "Cleansed N, of which by totems M". Only totems seen being summoned by that player are credited; nothing is estimated. Blizzard's meter number is unchanged, and old tales without totem data read as before.

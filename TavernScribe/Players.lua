@@ -252,7 +252,7 @@ function TS:ReputationText(name, short)
         local def = TS.CARDS[c.c]
         if def and not seen[c.c] and #cards < (short and 2 or 3) and not (self.CardSuperseded and self:CardSuperseded(c, name)) then
             seen[c.c] = true
-            cards[#cards + 1] = TS.QUALITY[c.q or def.quality].hex .. TS:CardTitle(def, p.class) .. "|r"
+            cards[#cards + 1] = TS.QUALITY[TS:ShownQ(c, name)].hex .. TS:CardTitle(def, p.class) .. "|r"
         end
     end
     if #cards > 0 and not short then parts[#parts + 1] = "cards: " .. table.concat(cards, ", ") end

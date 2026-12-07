@@ -382,7 +382,7 @@ end
 function UI.CardTooltip(f)
     local card, def = f.cardData, f.cardData and TS.CARDS[f.cardData.c]
     if not def or not GameTooltip then return end
-    local qual = q(card.q or def.quality)
+    local qual = q(TS:ShownQ(card, f.holderName))
     GameTooltip:SetOwner(f, "ANCHOR_RIGHT")
     GameTooltip:SetText(TS:CardTitle(def, f.cardClass), qual.color[1], qual.color[2], qual.color[3])
     GameTooltip:AddLine(qual.name .. (card.s and ", Shiny" or "") .. " card", 0.8, 0.8, 0.8)
@@ -420,7 +420,7 @@ function UI.CardTooltip(f)
         local pct = v and card.pv > 0 and math.floor((v - card.pv) / card.pv * 1000 + 0.5) / 10
         GameTooltip:AddLine("New personal best. Previous record: " .. TS.FormatNumber(card.pv) .. (pct and (" (+" .. pct .. "%)") or ""), 1, 0.9, 0.5, true)
     elseif card.mk == "first" then GameTooltip:AddLine("First time earned.", 1, 0.9, 0.5)
-    elseif card.mk == "tier" then GameTooltip:AddLine("A higher rarity than ever before.", 1, 0.9, 0.5) end
+    elseif TS:ShownMark(card, f.holderName, card.mk) == "tier" then GameTooltip:AddLine("A higher rarity than ever before.", 1, 0.9, 0.5) end
     if card.pb and card.mk ~= "best" then GameTooltip:AddLine("A new personal best (recorded; it's shown again once it's well past the last one celebrated).", 0.8, 0.8, 0.6, true) end
     if f.legacy then GameTooltip:AddLine("Legacy: earned when this was measured an older way. Still part of the collection; not compared with today's results.", 0.85, 0.75, 0.55, true) end
     -- how sure the credit is (Windfury): seen, or the only shaman who could have
@@ -447,7 +447,7 @@ function UI.CardTooltip(f)
         for i, c in ipairs(copies) do
             if i > 8 then GameTooltip:AddLine("... and " .. (#copies - 8) .. " more", 0.6, 0.6, 0.6); break end
             local h = TS.StatParts(c)
-            local qq = TS.QUALITY[c.q or 1] or TS.QUALITY[1]
+            local qq = TS.QUALITY[TS:ShownQ(c, f.holderName)] or TS.QUALITY[1]
             GameTooltip:AddDoubleLine(qq.hex .. qq.name .. "|r  " .. (TS:IsLegacyCard(c, f.holderName) and "|cffc8b48cLegacy|r " or "") .. (c.dn or "?") .. (c.d and ("  " .. date("%b %d", c.d)) or "") .. (c.s and "  |cffffe680Shiny|r" or "") .. (c.sh and "  |cffaaaaaa(shared)|r" or "") .. (c.rec and "  |cffaaaaaa(recorded)|r" or ""),
                 h and (c.c == "repair" and TS.ColorMoney(h) or h) or "", 0.8, 0.8, 0.8, 1, 1, 1)
         end
@@ -537,7 +537,7 @@ function UI.SetCard(f, card, holder, info, count, copies)
     local def = TS.CARDS[card.c]
     if not def then f:Hide(); return end
     local class = info and info.class
-    local qual = q(card.q or def.quality)
+    local qual = q(TS:ShownQ(card, holder))
     local c = qual.color
     local base = KIND[def.kind or ""] or STONE
     local th = UI.Theme and UI.Theme() or {}
@@ -583,7 +583,7 @@ function UI.SetCard(f, card, holder, info, count, copies)
     local legacy = TS:IsLegacyCard(card, holder)
     f.legacy = legacy
     if f.mark then
-        local label = legacy and "|cffc8b48cLegacy|r" or (card.mk and MARKS[card.mk] and ("|cffffe680" .. MARKS[card.mk] .. "|r") or "")
+        local label = legacy and "|cffc8b48cLegacy|r" or (TS:ShownMark(card, holder, card.mk) and MARKS[card.mk] and ("|cffffe680" .. MARKS[card.mk] .. "|r") or "")
         f.mark:SetText(label)
         f.markBg:SetShown(label ~= "")
     end
@@ -634,7 +634,7 @@ function UI.SetCard(f, card, holder, info, count, copies)
     f.cardClass = class
 
     -- rarity gems
-    local n = card.q or def.quality or 1
+    local n = TS:ShownQ(card, holder)
     for i, pip in ipairs(f.pips) do
         if i <= n then
             pip:ClearAllPoints()

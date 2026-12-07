@@ -290,7 +290,7 @@ function TS:Impression(name)
     local best
     for _, c in ipairs(TS:VisibleCards(p.cards, name)) do
         local def = TS.CARDS[c.c]
-        if def and not c.sh and (not best or (c.q or def.quality or 1) > (best.q or 1)) then best = c end
+        if def and not c.sh and (not best or TS:ShownQ(c, name) > TS:ShownQ(best, name)) then best = c end
     end
     if best and (best.q or 1) >= 2 and #out < 5 then
         local def = TS.CARDS[best.c]
@@ -512,7 +512,7 @@ function TS:RecognitionKind(name, p, prevSeen)
         if t == "praise" then praise = praise + n elseif t == "warning" then warn = warn + n elseif t == "serious" then serious = serious + n end
     end
     local rare = false
-    for _, c in ipairs(self:VisibleCards(p.cards, name)) do if (c.q or 1) >= 3 and not c.sh then rare = true end end
+    for _, c in ipairs(self:VisibleCards(p.cards, name)) do if self:ShownQ(c, name) >= 3 and not c.sh then rare = true end end
     local together = self:Familiarity(name)
     if together < 1 and praise + warn + serious == 0 and #self:VisibleCards(p.cards, name) == 0 then return nil end
     if serious > 0 then return "caution", "A Word of Caution" end

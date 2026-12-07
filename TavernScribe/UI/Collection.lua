@@ -20,7 +20,7 @@ local TITLES = {
 function TS.CardObtainable(def)
     return def and not def.needsLog
 end
-function TS:CollectionStats(cards)
+function TS:CollectionStats(cards, holder)
     local s = { total = #cards, shiny = 0, unique = 0, legendary = 0, places = 0, byId = {}, secret = 0, dormant = 0 }
     local placeSeen, legSeen = {}, {}
     for _, c in ipairs(cards) do
@@ -33,7 +33,7 @@ function TS:CollectionStats(cards)
             if not s.byId[c.c] then s.unique = s.unique + 1; if def.secret then s.secret = s.secret + 1 end end
             s.byId[c.c] = (s.byId[c.c] or 0) + 1
             if c.s then s.shiny = s.shiny + 1 end
-            if (c.q or def.quality) >= 5 and not legSeen[c.c] then legSeen[c.c] = true; s.legendary = s.legendary + 1 end
+            if TS:ShownQ(c, holder) >= 5 and not legSeen[c.c] then legSeen[c.c] = true; s.legendary = s.legendary + 1 end
             if c.dn and not placeSeen[c.dn] then placeSeen[c.dn] = true; s.places = s.places + 1 end
         end
     end
@@ -247,14 +247,14 @@ local function showHistory(p, g, name, pl)
     local differ = pbCard and pbCard ~= g.best
     hist.showBest:SetShown(differ); hist.showPB:SetShown(differ)
     local function val(c) local h = c and TS.StatParts(c); return h and (h:match("^([%d,]+)") or h) or "" end
-    hist.bestVal:SetText(differ and (((TS.QUALITY[g.best.q or 1] or {}).hex or "") .. val(g.best) .. "|r" .. (TS:IsLegacyCard(g.best, name) and "  |cffc8b48cLegacy|r" or "")) or "")
+    hist.bestVal:SetText(differ and (((TS.QUALITY[TS:ShownQ(g.best, name)] or {}).hex or "") .. val(g.best) .. "|r" .. (TS:IsLegacyCard(g.best, name) and "  |cffc8b48cLegacy|r" or "")) or "")
     hist.pbVal:SetText(differ and ("|cffffe680" .. val(pbCard) .. "|r") or "")
     local shown = state.award or ((state.preview == "pb" and differ) and pbCard) or g.card
     UI.SetCard(hist.preview, shown, name, info)
     UI.SetSelected(hist.preview, false)
     -- rarities
     local tiers, nt = {}, 0
-    for _, c in ipairs(g.copies) do tiers[c.q or 1] = (tiers[c.q or 1] or 0) + 1 end
+    for _, c in ipairs(g.copies) do local sq = TS:ShownQ(c, name); tiers[sq] = (tiers[sq] or 0) + 1 end
     local steps = TS.Thresholds and TS:Thresholds(g.card.c)
     local level = pl.level or (name == TS.me and UnitLevel and UnitLevel("player")) or 60
     local f = (steps and (TS.TEST_THRESHOLDS[g.card.c] or {}).scale) and math.max(0.2, level / 60) or 1
@@ -303,7 +303,7 @@ local function showHistory(p, g, name, pl)
         r.card = c
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 0, -(i - 1) * 40)
-        local qq = TS.QUALITY[c.q or 1] or TS.QUALITY[1]
+        local qq = TS.QUALITY[TS:ShownQ(c, name)] or TS.QUALITY[1]
         r.gem:SetVertexColor(qq.color[1], qq.color[2], qq.color[3], 1)
         r.left:SetText(c.dn or "?")
         local tags = { "|cffaaaaaa" .. (c.d and date("%b %d", c.d) or "") .. "|r" }
@@ -343,7 +343,7 @@ local function refresh(p)
     -- one with the same), with every award behind it
     local groups, order = {}, {}
     local function better(a, b)
-        local qa, qb = a.q or 1, b.q or 1
+        local qa, qb = TS:ShownQ(a, name), TS:ShownQ(b, name)
         if qa ~= qb then return qa > qb end
         local va, vb = TS.StatNumber(a), TS.StatNumber(b)
         if a.c == b.c and va and vb and va ~= vb then return va > vb end
@@ -379,7 +379,7 @@ local function refresh(p)
         if fits and ((pr.rarity or 0) > 0 or pr.shiny) then
             local pick
             for _, c in ipairs(g.copies) do
-                if ((pr.rarity or 0) == 0 or (c.q or 1) == pr.rarity) and (not pr.shiny or c.s) then
+                if ((pr.rarity or 0) == 0 or TS:ShownQ(c, name) == pr.rarity) and (not pr.shiny or c.s) then
                     if not pick or better(c, pick) then pick = c end
                 end
             end
@@ -440,7 +440,7 @@ local function refresh(p)
     end
     p.hist:Hide()
     p.summary:Show()
-    local s = TS:CollectionStats(cards)
+    local s = TS:CollectionStats(cards, name)
     local secretTotal, totalDefs = 0, 0
     for _, def in pairs(TS.CARDS) do
         if TS.CardObtainable(def) then totalDefs = totalDefs + 1; if def.secret then secretTotal = secretTotal + 1 end end

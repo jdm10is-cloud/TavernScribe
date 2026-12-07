@@ -253,6 +253,35 @@ function TS:TestQuality(c, run)
     return q > 0 and q or false
 end
 
+-- (0.44.10) the rarity a card is SHOWN at. Saved awards are never rewritten; a card whose family's ladder was made
+-- harder (The Shocker, 0.44.8) is read against the current steps for its run's length, so an old award can show lower
+-- than it was saved (never higher). Unknown run length: the base steps. Unknown class (a Mage's steps differ): as saved.
+function TS:ShownQ(c, holder)
+    if not c then return 1 end
+    local def = TS.CARDS[c.c]
+    local q = c.q or (def and def.quality) or 1
+    if not TS.LENGTH_SCALED[c.c] or c.fixedQ or c.uv or c.sh then return q end
+    holder = holder ~= "group" and (holder or c.who) or nil
+    if not holder then return q end
+    local v = TS.StatNumber(c)
+    if not v then return q end
+    local run = c.r and self.db and self.db.runs and self.db.runs[c.r]
+    local m = run and run.members and run.members[holder]
+    local p = self.db and self.db.players and self.db.players[holder]
+    local class = (m and m.class) or (p and p.class)
+    if not class then return q end
+    local steps = TS.LengthSteps(c.c, self:Thresholds(c.c, class), run and TS.RunMinutes(run) or 0)
+    if not steps then return q end
+    local now = TS.RarityOn(c.c, v, steps, self:CardLevel(c, holder) or 60)
+    if now >= 1 and now < q then return now end
+    return q
+end
+-- a "New Tier" badge only holds while the card still shows the rarity it was celebrated at
+function TS:ShownMark(c, holder, mk)
+    if mk == "tier" and c and (c.q or 1) > self:ShownQ(c, holder) then return nil end
+    return mk
+end
+
 -- (0.43) the level a holder earned a card at: their own level in that run (group cards too), else the level the
 -- card saved when it was rated. Nil when nothing was saved: a level is never guessed. ("group": no one holder.)
 function TS:CardLevel(card, holder)
@@ -279,7 +308,7 @@ function TS:CardNovelty(run, c)
         local od = TS.CARDS[o.c]
         if o.r ~= run.id and od and (od.ladder or o.c) == fam and not o.sh then
             seenFam = true
-            bestQ = math.max(bestQ, o.q or od.quality or 1)
+            bestQ = math.max(bestQ, self:ShownQ(o, holder))
             -- a Legacy award (measured the old way) is history, not a record to beat
             if o.c == c.c and not self:IsLegacyCard(o, holder) and not o.uv then
                 local v = TS.StatNumber(o)
