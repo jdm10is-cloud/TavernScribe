@@ -498,21 +498,19 @@ local function buildSummary()
     return f
 end
 
-function TS:ShowRunSummary(run)
-    if not run or not self:NeedsMyVote(run) then return end
-    self.db.voteAsked = self.db.voteAsked or {}
-    if self.db.voteAsked[run.id] then return end
-    if InCombatLockdown() then pendingSummary = run; return end
-    self.db.voteAsked[run.id] = true
-    summary = summary or buildSummary()
-    local f = summary
-    f.run, f.chosen = run, false
-    local mine = self:MyRunCards(run)
+-- lay the popup out for a run: my cards (if any) and the buttons. sealedOnly: opened again after the seal,
+-- just the cards and a Close button (voting is over for that popup; nothing is marked "later")
+local function layoutSummary(f, run, sealedOnly)
+    local mine = TS:MyRunCards(run)
     local n = math.min(#mine, 6)
     local step = UI.CARD_W + 8
     local w = math.max(360, n * step + 32)
+    -- (0.44.2) a guild run gets its cards only at the seal: say so, never preview them
+    local waiting = n == 0 and run.kind == "guild" and not run.sealed
     f.text:SetWidth(w - 40)
-    f.text:SetText(tostring(run.dungeon or "The dungeon") .. (n > 0 and (": " .. #mine .. (#mine == 1 and " card" or " cards") .. " earned. Click one to turn it over.") or ": it is time to remember your companions."))
+    f.text:SetText(tostring(run.dungeon or "The dungeon") .. (n > 0 and (": " .. #mine .. (#mine == 1 and " card" or " cards") .. " earned. Click one to turn it over.")
+        or waiting and ": it is time to remember your companions. Your cards appear here once the tale is sealed."
+        or ": it is time to remember your companions."))
     for i, c in ipairs(f.cards) do
         local card = mine[i]
         if card then
@@ -523,18 +521,107 @@ function TS:ShowRunSummary(run)
             c.flipped = false
             if c.back then c.back:Hide() end
             UI.SetCard(c, card, card.who, info)
+            c.shownCard = card
             c:Show()
         else
+            c.shownCard = nil
             c:Hide()
         end
     end
     local h = n > 0 and (UI.CARD_H + 72 + 70) or 150
     f:SetSize(w, h)
-    f:ClearAllPoints()
-    f:SetPoint("CENTER", 0, 120)
     f.now:ClearAllPoints(); f.now:SetPoint("BOTTOM", f, "BOTTOM", -62, 14)
     f.later:ClearAllPoints(); f.later:SetPoint("BOTTOM", f, "BOTTOM", 62, 14)
+    f.sealedOnly = sealedOnly or nil
+    f.now:SetShown(not sealedOnly)
+    f.later:SetText(sealedOnly and "Close" or "Vote Later")
+    if sealedOnly then f.later:ClearAllPoints(); f.later:SetPoint("BOTTOM", f, "BOTTOM", 0, 14) end
+end
+
+function TS:ShowRunSummary(run)
+    if not run or not self:NeedsMyVote(run) then return end
+    self.db.voteAsked = self.db.voteAsked or {}
+    if self.db.voteAsked[run.id] then return end
+    if InCombatLockdown() then pendingSummary = run; return end
+    self.db.voteAsked[run.id] = true
+    summary = summary or buildSummary()
+    local f = summary
+    f.run, f.chosen = run, false
+    layoutSummary(f, run)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", 0, 120)
     f:Show()
+end
+
+------------------------------------------------------------------------
+-- (0.44.2) Guild runs: my cards arrive with the seal (SealRun for the author, AcceptSeal for everyone else).
+-- They are exactly the sealed ones, never computed here. Once per run, only for a run whose after-run popup
+-- was raised (so never on the re-entry resume path), and nothing takes focus from the vote window.
+------------------------------------------------------------------------
+local notice
+
+local function showSealedSummary(run)
+    summary = summary or buildSummary()
+    local f = summary
+    if f:IsShown() and f.run ~= run then f.chosen = true; f:Hide() end
+    f.run, f.chosen = run, true -- already asked: closing this one is not "Vote Later"
+    layoutSummary(f, run, true)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", 0, 120)
+    f:Show()
+end
+TS.ShowSealedCards = function(self, run) showSealedSummary(run) end
+
+local function buildNotice()
+    local f = CreateFrame("Frame", "TavernScribeCardsReady", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    f:SetFrameStrata("DIALOG")
+    f:SetSize(300, 58)
+    if f.SetBackdrop then
+        f:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        f:SetBackdropColor(0.05, 0.04, 0.03, 0.92)
+    end
+    f.text = UI.Font(f, "GameFontHighlightSmall", "", "CENTER")
+    f.text:SetPoint("TOP", 0, -8)
+    f.text:SetWidth(280)
+    f.view = UI.Button(f, "View cards", 100, 20, function()
+        f:Hide()
+        local run = f.runId and TS.db.runs[f.runId]
+        if run then showSealedSummary(run) end
+    end)
+    f.view:SetPoint("BOTTOM", f, "BOTTOM", -54, 8)
+    f.dismiss = UI.Button(f, "Later", 100, 20, function() f:Hide() end)
+    f.dismiss:SetPoint("BOTTOM", f, "BOTTOM", 54, 8)
+    return f
+end
+
+function TS:SealedCardsArrived(run)
+    if not run or run.kind ~= "guild" or not run.members or not run.members[self.me] then return end
+    run = self.db.runs[run.id] or run
+    if not (self.db.voteAsked and self.db.voteAsked[run.id]) then return end -- no after-run popup: none now either
+    if TS.now() - (run.stop or 0) > 86400 then return end -- a seal days later: the cards wait in the tale
+    self.db.sealCards = self.db.sealCards or {}
+    if self.db.sealCards[run.id] then return end
+    local mine = self:MyRunCards(run)
+    if #mine == 0 then return end
+    self.db.sealCards[run.id] = true
+    local vote = _G.TavernScribeVoteFrame
+    local busy = (vote and vote:IsShown()) or InCombatLockdown()
+    if summary and summary:IsShown() and summary.run and summary.run.id == run.id then
+        -- the popup is still up: the cards appear in it, buttons as they were
+        summary.run = run
+        layoutSummary(summary, run, summary.sealedOnly)
+    elseif busy or (summary and summary:IsShown()) then
+        -- mid-vote (or another popup up): a small notice, no focus taken
+        notice = notice or buildNotice()
+        notice.runId = run.id
+        notice.text:SetText("Your cards from " .. tostring(run.dungeon or "the run") .. " are ready.")
+        notice:ClearAllPoints()
+        if vote and vote:IsShown() then notice:SetPoint("BOTTOM", vote, "TOP", 0, 6) else notice:SetPoint("TOP", UIParent, "TOP", 0, -140) end
+        notice:Show()
+    else
+        showSealedSummary(run)
+    end
 end
 
 TS:RegisterEvent("PLAYER_REGEN_ENABLED", function(self)

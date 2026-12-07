@@ -270,6 +270,7 @@ function TS:SealRun(run, term)
     self:Send("JS", TS.WireRun(run), "GUILD")
     self:SealNotice(run)
     self:Fire("TALES_CHANGED")
+    if self.SealedCardsArrived then self:SealedCardsArrived(run) end -- (0.44.2) my sealed cards, in the after-run popup
     return true
 end
 
@@ -332,6 +333,7 @@ function TS:AcceptSeal(run)
     self:ApplyRun(run)
     if not (old and old.sealed) then self:SealNotice(run) end
     self:Fire("TALES_CHANGED")
+    if self.SealedCardsArrived then self:SealedCardsArrived(run) end -- (0.44.2) once per run, guarded inside
     return true
 end
 
