@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.44.7
+- Adventurers profile, the numbers: four tiles, each explained on hover, all worked out from the same stored runs as Dungeons Delved Together, so they agree. Runs recorded (every run this chronicle holds with them in it), With you (the ones you were in), Guild runs (the ones recorded as a guild run of your guild: 3+ guild members in a dungeon, or 3+ and at least half a raid, decided when the run ended), Cards (every card award, shared ones included; the hover says how many were shared). Before, "Guild runs" only counted runs where that person was *not* in the recorder's guild, so a guildmate always read 0.
+- Cards tile is clickable: it opens their cards, with the category, rarity and Shiny filters cleared so the file never looks empty.
+- Dungeons Delved Together lists every run (it used to stop at 4 under a "5 in all" header). Each row opens that run's tale on the Tales tab; past 6 runs a "Show all" toggle appears. When the same dungeon falls on the same day, the time tells them apart, and each row says which spec they played when it's known.
+- Deeds on Record: each card is a button; click one to see that card large (click it again to turn it over). For several copies, the rarest then newest is shown. An "All their cards" link opens their file.
+- Guildmates get a short Background (where you first crossed paths, runs shared and how many with you, the part they played, the specs seen, a standout deed), from the record only. The Company's Impression stays for pugs. A guildmate with no votes no longer shows an empty Guild Reputation section or the officers' Clear votes button (stored votes still show).
+- Specs: with dual spec, the header shows the two specs seen most in our runs, most played first ("Shadow / Holy Priest"; ties go to the most recent). The Runs recorded tile's hover lists them with counts. One known spec, or none, reads as before.
+- Minimap button: left-click opens or closes TavernScribe, right-click opens a menu (Tales, Cards, Adventurers, Options, Hide button), drag it around the edge (square minimaps too). Its place is saved per account. Shown by default; turn it off in Options or with /ts minimap (show / hide / reset). If another addon has loaded LibDataBroker, TavernScribe also offers a launcher for Titan Panel, ElvUI and similar. No library is bundled.
+- Saved data: only an optional `minimap` entry is added. Old tales and players are read as they are, never rewritten.
+
 ## 0.44.6
 - Tales, top right: the header is laid out fresh from what's showing each time. Tabs are as wide as their words and appear only when they apply (no empty Company's Account or Other Tellings); Another Telling, Favorite and Discard are actions grouped on the right (on a row of their own when the pane is narrow); the line saying what you're reading has its own row; and the tale's title starts under all of it, so nothing overlaps at any window width. When the pane is too narrow for the tabs, they become one View dropdown.
 - Tales filters, by who was there rather than who wrote it down:

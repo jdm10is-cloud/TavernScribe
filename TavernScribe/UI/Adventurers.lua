@@ -182,7 +182,7 @@ local function setupRow(row, d)
         if trees[1] then row.tree2:SetTexture(trees[1]) end
     end
     row.text:SetText(TS.ClassColor(pl.class) .. TS.short(d.name) .. "|r" .. (pl.level and ("  |cff9d9d9d" .. pl.level .. "|r") or ""))
-    local spec = TS.AdventurerSpecText(pl)
+    local spec = TS:AdventurerSpecLine(d.name, pl)
     -- runs together, else what we shared outside dungeons, else only seen
     local road = TS:RoadShort(d.name, d.runs > 0 and 1 or 2)
     local shared = (d.runs > 0 and (d.runs .. (d.runs == 1 and " run" or " runs") .. " together" .. (road and (" · " .. road) or "")))
@@ -262,16 +262,33 @@ local function build(p)
     p.ident:SetPoint("RIGHT", -16, 0)
     p.guild = UI.Font(right, "GameFontDisableSmall", "", "LEFT")
     p.guild:SetPoint("TOPLEFT", p.ident, "BOTTOMLEFT", 0, -3)
-    -- three numbers
-    p.stats = {}
-    for i, label in ipairs({ "Guild runs", "With you", "Cards" }) do
-        local n = UI.Font(right, "GameFontNormalLarge", "", "CENTER")
+    -- (0.44.7) four numbers, each explained on hover; Cards opens their card file
+    p.stats, p.statBtns = {}, {}
+    for i, t in ipairs(TS.ADVENTURER_TILES) do
+        local b = CreateFrame("Button", nil, right)
+        b:SetSize(110, 36)
+        b:SetPoint("TOPLEFT", 16 + (i - 1) * 120, -78)
+        local n = UI.Font(b, "GameFontNormalLarge", "", "CENTER")
         n:SetWidth(110)
-        n:SetPoint("TOPLEFT", 16 + (i - 1) * 120, -80)
-        local l = UI.Font(right, "GameFontDisableSmall", label, "CENTER")
+        n:SetPoint("TOP", 0, -2)
+        local l = UI.Font(b, "GameFontDisableSmall", t.label, "CENTER")
         l:SetWidth(110)
         l:SetPoint("TOP", n, "BOTTOM", 0, -2)
-        p.stats[i] = n
+        b.label = l
+        if t.key == "cards" then
+            b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.85, 0.4, 0.10)
+            b:SetScript("OnClick", function() if state.selected then TS:ShowCards(state.selected) end end)
+        end
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:SetText(t.label)
+            GameTooltip:AddLine(t.tip, 1, 1, 1, true)
+            if self.extra then GameTooltip:AddLine(self.extra, 0.8, 0.8, 0.8, true) end
+            if t.key == "cards" then GameTooltip:AddLine("Click to open their cards.", 0.5, 1, 0.5) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        p.stats[i], p.statBtns[i] = n, b
     end
     -- the rest: impression, reputation, runs, cards (one block, sections in gold)
     -- (scrolls, since a long history runs past the panel)
@@ -283,12 +300,10 @@ local function build(p)
     body:SetSize(440, 10)
     sf:SetScrollChild(body)
     p.body = body
-    p.info = UI.Font(body, "GameFontHighlight", "", "LEFT")
-    p.info:SetPoint("TOPLEFT", 0, 0)
-    p.info:SetWidth(440)
-    p.info:SetJustifyV("TOP")
-    p.info:SetWordWrap(true)
-    if p.info.SetSpacing then p.info:SetSpacing(2) end
+    -- (0.44.7) the profile is laid out from blocks of text and real buttons (dungeon rows, cards), pooled;
+    -- p.info still answers GetText() with the whole profile as one text, as before
+    p.texts, p.links, p.used = {}, {}, { text = 0, link = 0 }
+    p.info = { GetText = function() return p.profileText end, SetText = function(_, t) p.profileText = t end }
     -- (0.40) Your Private Journal: dated entries shown as prose, each with Edit and Delete; Add journal entry
     p.jHead = UI.Font(body, "GameFontNormal", "|cffffd200Your Private Journal|r", "LEFT")
     p.jSub = UI.Font(body, "GameFontDisableSmall", "Visible only to you. Kept on this computer; never shared or told in tales.", "LEFT")
@@ -313,11 +328,26 @@ local function build(p)
 end
 
 local GOLD = "|cffffd200"
-local function profileText(name, pl)
+-- is this person in my guild (the same test as the Guildmates list)
+local function isGuildmate(pl)
+    local myGuild = TS:MyGuild()
+    return (myGuild and pl and pl.guild == myGuild) and true or false
+end
+TS.AdventurerIsGuildmate = isGuildmate
+
+-- the first part of the profile, as text: Background (guildmates) or Impression (pugs), figures, reputation,
+-- testimony, votes heard
+local function profileTop(name, pl)
     local lines = {}
-    -- The Company's Impression
-    lines[#lines + 1] = GOLD .. "The Company's Impression|r"
-    lines[#lines + 1] = TS:Impression(name)
+    local guildmate = isGuildmate(pl)
+    -- (0.44.7) a guildmate gets a Background; The Company's Impression is for pugs
+    if guildmate then
+        lines[#lines + 1] = GOLD .. "Background|r"
+        lines[#lines + 1] = TS:Background(name)
+    else
+        lines[#lines + 1] = GOLD .. "The Company's Impression|r"
+        lines[#lines + 1] = TS:Impression(name)
+    end
     lines[#lines + 1] = ""
     -- the figures behind it
     local rc = TS:RecordedContributions(name)
@@ -327,15 +357,16 @@ local function profileText(name, pl)
         lines[#lines + 1] = ""
     end
     -- the guild's reputation for them, with what supports a serious verdict
-    lines[#lines + 1] = GOLD .. "Guild Reputation|r"
     local list = {}
     for i, v in ipairs(TS.VOTE_ORDER) do
         local n = pl.votes and pl.votes[v]
         if n then list[#list + 1] = { v = v, n = n, s = TS.VOTE_INFO[v] and TS.VOTE_INFO[v].tier == "serious", i = i } end
     end
     table.sort(list, function(a, b) if a.s ~= b.s then return a.s end if a.n ~= b.n then return a.n > b.n end return a.i < b.i end)
+    -- (0.44.7) guildmates aren't voted on: the empty section is left out for them (stored votes still show)
+    if not (guildmate and #list == 0) then lines[#lines + 1] = GOLD .. "Guild Reputation|r" end
     if #list == 0 then
-        lines[#lines + 1] = "|cff808080No guild votes yet.|r"
+        if not guildmate then lines[#lines + 1] = "|cff808080No guild votes yet.|r" end
     else
         -- (0.44.5) these count runs (a verdict the guild reached in a run counts once for that run), not ballots:
         -- the serious-verdict line below counts ballots, so each says which it is
@@ -343,7 +374,7 @@ local function profileText(name, pl)
         local sup = TS:SeriousSupportText(name, pl)
         if sup then lines[#lines + 1] = "|cffff8080Serious verdict: " .. sup .. "|r" end
     end
-    lines[#lines + 1] = ""
+    if not (guildmate and #list == 0) then lines[#lines + 1] = "" end
     -- (0.40) The Company's Testimony: what guild members wrote with their ballots, by expedition, newest first.
     -- Each author's account as they wrote it; ballots without testimony are simply ballots
     local testimony = TS:TestimonyFor(name)
@@ -376,48 +407,179 @@ local function profileText(name, pl)
         end
         lines[#lines + 1] = ""
     end
-    -- recent runs together
+    return table.concat(lines, "\n")
+end
+
+-- (0.44.7) the header tiles: label, and what the number means (on hover)
+TS.ADVENTURER_TILES = {
+    { key = "total", label = "Runs recorded", tip = "Dungeon runs this chronicle holds with them in the company: yours, and guild tales shared with you. The same runs as Dungeons Delved Together below." },
+    { key = "withMe", label = "With you", tip = "Of those runs, the ones you were in yourself (on this character)." },
+    { key = "guild", label = "Guild runs", tip = "Of those runs, the ones recorded as a guild run of your guild: a dungeon with 3 or more guild members in the company (a raid: 3 or more, and at least half the raid), decided when the run ended. Nobody else needs TavernScribe for it to count." },
+    { key = "cards", label = "Cards", tip = "Every card award they hold, shared awards included (a card a few people earned together counts for each of them)." },
+}
+TS.ADVENTURER_RUNS_SHOWN = 6
+
+-- pooled blocks inside the scrolling body
+local function resetBlocks(p)
+    p.used.text, p.used.link = 0, 0
+    p.plain = {}
+end
+local function hideUnused(p)
+    for i = p.used.text + 1, #p.texts do p.texts[i]:Hide() end
+    for i = p.used.link + 1, #p.links do p.links[i]:Hide() end
+end
+local function addText(p, str, y, w)
+    if str == "" then return y end
+    p.used.text = p.used.text + 1
+    local fs = p.texts[p.used.text]
+    if not fs then
+        fs = UI.Font(p.body, "GameFontHighlight", "", "LEFT")
+        fs:SetJustifyV("TOP")
+        fs:SetWordWrap(true)
+        if fs.SetSpacing then fs:SetSpacing(2) end
+        p.texts[p.used.text] = fs
+    end
+    fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", 0, -y); fs:SetWidth(w)
+    fs:SetText(str); fs:Show()
+    p.plain[#p.plain + 1] = str
+    return y + (fs:GetStringHeight() or 12) + 2
+end
+-- a clickable line or word: highlight on hover, a tooltip, a click
+local function addLink(p, str, x, y, w, onClick, onEnter)
+    p.used.link = p.used.link + 1
+    local b = p.links[p.used.link]
+    if not b then
+        b = CreateFrame("Button", nil, p.body)
+        b.text = UI.Font(b, "GameFontHighlight", "", "LEFT")
+        b.text:SetPoint("LEFT", 2, 0)
+        b.text:SetWordWrap(false)
+        b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.85, 0.4, 0.12)
+        b:SetScript("OnClick", function(self) if self.click then self.click(self) end end)
+        b:SetScript("OnEnter", function(self)
+            if not self.enter then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            self.enter(self)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        p.links[p.used.link] = b
+    end
+    b.text:SetText(str)
+    local tw = w or ((b.text:GetStringWidth() or 60) + 6)
+    b.text:SetWidth(tw - 4)
+    b:SetSize(tw, 16)
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -y)
+    b.click, b.enter = onClick, onEnter
+    b:Show()
+    p.plain[#p.plain + 1] = str
+    return b, tw
+end
+
+-- open a run's tale from the profile
+function TS:OpenTaleFromProfile(runId)
+    if not (runId and self.db.runs[runId]) then return false end
+    self:SelectTale(runId)
+    self:ShowUI("tales")
+    self:RefreshUI()
+    return true
+end
+-- pop one of their cards up, large, with its back a click away
+function TS:ShowAdventurerCard(name, card)
+    local pl = self:Player(name)
+    if not (pl and card) then return end
+    UI.ShowBigCard(card, name, { class = pl.class, race = pl.race, spec = pl.spec })
+end
+
+-- the rows of Dungeons Delved Together: every run, newest first (a long list shows the first few and a toggle)
+local function runLine(run, name, pl, repeated)
+    local fin = TS.RunFinished and TS:RunFinished(run)
+    local kills = run.kills or 0
+    local done = (fin == false) and ("left unfinished, " .. kills .. (kills == 1 and " boss" or " bosses"))
+        or ((fin and "completed, " or "") .. kills .. (kills == 1 and " boss" or " bosses"))
+    local v = TS:VoteVerdict(run, name)
+    local words = {}
+    for _, s in ipairs(v and v.serious or {}) do words[#words + 1] = TS.VoteColor(s.v) .. TS:VoteName(s.v, pl) .. "|r" end
+    for j, pk in ipairs(v and v.picks or {}) do if j <= 2 then words[#words + 1] = TS.VoteColor(pk.v) .. TS:VoteName(pk.v, pl) .. "|r" end end
+    local t = run.stop or run.start or 0
+    local m = run.members and run.members[name]
+    local spec = m and m.spec and m.spec ~= "Hybrid" and m.spec or nil
+    -- the same dungeon on the same day: the time tells them apart
+    return (run.dungeon or "?") .. "  |cffaaaaaa" .. date("%b %d, %Y", t) .. (repeated and date(" %H:%M", t) or "") .. " · " .. done
+        .. (spec and (" · as " .. spec) or "") .. "|r" .. (#words > 0 and ("  " .. table.concat(words, ", ")) or "")
+end
+
+local function renderProfile(p, name, pl, w)
+    resetBlocks(p)
+    local y = addText(p, profileTop(name, pl), 0, w)
+    -- Dungeons Delved Together: each row opens its tale
     local runs = TS:AdventurerRuns(name)
-    lines[#lines + 1] = GOLD .. "Dungeons Delved Together|r" .. (#runs > 4 and ("  |cffaaaaaa(" .. #runs .. " in all)|r") or "")
-    if #runs == 0 then lines[#lines + 1] = "|cff808080No recorded runs together yet.|r" end
-    for i = 1, math.min(4, #runs) do
+    y = y + 4
+    y = addText(p, GOLD .. "Dungeons Delved Together|r" .. (#runs > 0 and ("  |cffaaaaaa(" .. #runs .. " in all · click one to read its tale)|r") or ""), y, w)
+    if #runs == 0 then y = addText(p, "|cff808080No recorded runs together yet.|r", y, w) end
+    local seenDay = {}
+    for _, run in ipairs(runs) do
+        local k = (run.dungeon or "?") .. date("%Y%m%d", run.stop or run.start or 0)
+        seenDay[k] = (seenDay[k] or 0) + 1
+    end
+    local shown = state.allRuns == name and #runs or math.min(#runs, TS.ADVENTURER_RUNS_SHOWN)
+    for i = 1, shown do
         local run = runs[i]
-        local fin = TS.RunFinished and TS:RunFinished(run)
-        local done = (fin == false) and ("left unfinished, " .. (run.kills or 0) .. ((run.kills == 1) and " boss" or " bosses"))
-            or ((fin and "completed, " or "") .. (run.kills or 0) .. ((run.kills == 1) and " boss" or " bosses"))
-        local v = TS:VoteVerdict(run, name)
-        local words = {}
-        for _, s in ipairs(v and v.serious or {}) do words[#words + 1] = TS.VoteColor(s.v) .. TS:VoteName(s.v, pl) .. "|r" end
-        for j, pk in ipairs(v and v.picks or {}) do if j <= 2 then words[#words + 1] = TS.VoteColor(pk.v) .. TS:VoteName(pk.v, pl) .. "|r" end end
-        lines[#lines + 1] = (run.dungeon or "?") .. "  |cffaaaaaa" .. date("%b %d, %Y", run.stop or run.start or 0) .. " · " .. done .. "|r"
-            .. (#words > 0 and ("  " .. table.concat(words, ", ")) or "")
+        local k = (run.dungeon or "?") .. date("%Y%m%d", run.stop or run.start or 0)
+        local id = run.id
+        local has = id and TS.db.runs[id] ~= nil
+        local str = runLine(run, name, pl, seenDay[k] > 1) .. (has and "" or "  |cff808080No tale recorded|r")
+        addLink(p, str, 0, y, w, has and function() TS:OpenTaleFromProfile(id) end or nil, function()
+            GameTooltip:SetText(run.dungeon or "?")
+            GameTooltip:AddLine(has and "Click to read this run's tale." or "No tale recorded for this run.", 1, 1, 1, true)
+        end)
+        y = y + 17
+    end
+    if #runs > TS.ADVENTURER_RUNS_SHOWN then
+        local all = state.allRuns == name
+        addLink(p, "|cff66bbff" .. (all and "Show fewer" or ("Show all " .. #runs)) .. "|r", 0, y, nil, function()
+            state.allRuns = (state.allRuns ~= name) and name or nil
+            TS:RefreshUI()
+        end)
+        y = y + 18
     end
     -- outside dungeons: the road, quests, battlegrounds
     local road = TS:RoadLines(name)
     if #road > 0 then
-        lines[#lines + 1] = ""
-        lines[#lines + 1] = GOLD .. "Roads Shared Outside Dungeons|r"
-        for _, l in ipairs(road) do lines[#lines + 1] = l end
+        y = y + 10
+        y = addText(p, GOLD .. "Roads Shared Outside Dungeons|r\n" .. table.concat(road, "\n"), y, w)
     end
-    -- their cards, rarest first
-    local cards = {}
-    local seen = {}
-    local sorted = {}
-    for _, c in ipairs(pl.cards or {}) do sorted[#sorted + 1] = c end
-    table.sort(sorted, function(a, b) return (a.q or 1) > (b.q or 1) end)
-    for _, c in ipairs(sorted) do
-        local def = TS.CARDS[c.c]
-        if def and not seen[c.c] and #cards < 5 then
-            seen[c.c] = true
-            cards[#cards + 1] = TS.QUALITY[c.q or def.quality].hex .. TS:CardTitle(def, pl.class) .. "|r"
+    -- Deeds on Record: their cards, rarest first; click one to see it
+    local deeds = TS:DeedCards(name, 8)
+    if #deeds > 0 then
+        y = y + 10
+        y = addText(p, GOLD .. "Deeds on Record|r  |cffaaaaaa(their cards · click one to see it, click it again to turn it over)|r", y, w)
+        local x = 0
+        for i, cd in ipairs(deeds) do
+            local def = TS.CARDS[cd.c]
+            local q = TS.QUALITY[cd.q or def.quality] or TS.QUALITY[1]
+            local label = q.hex .. TS:CardTitle(def, pl.class) .. "|r" .. (i < #deeds and "," or "")
+            local b, tw = addLink(p, label, x, y, nil, function() TS:ShowAdventurerCard(name, cd) end, function()
+                GameTooltip:SetText(q.hex .. TS:CardTitle(def, pl.class) .. "|r")
+                if cd.dn then GameTooltip:AddLine(cd.dn .. (cd.d and (", " .. date("%b %d, %Y", cd.d)) or ""), 0.8, 0.8, 0.8) end
+                if cd.sh then GameTooltip:AddLine("Shared with others in the run.", 0.8, 0.8, 0.8) end
+                GameTooltip:AddLine("Click to see the card.", 0.5, 1, 0.5)
+            end)
+            if x > 0 and x + tw > w then
+                x = 0; y = y + 17
+                b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, -y)
+            end
+            b.card = cd
+            x = x + tw + 4
         end
+        y = y + 17
+        local more = #(pl.cards or {}) - #deeds
+        addLink(p, "|cff66bbff" .. (more > 0 and ("All their cards (" .. #(pl.cards or {}) .. ")") or "Open their cards") .. "|r", 0, y, nil,
+            function() TS:ShowCards(name) end)
+        y = y + 18
     end
-    if #cards > 0 then
-        lines[#lines + 1] = ""
-        lines[#lines + 1] = GOLD .. "Deeds on Record|r"
-        lines[#lines + 1] = table.concat(cards, ", ")
-    end
-    return table.concat(lines, "\n")
+    hideUnused(p)
+    p.profileText = table.concat(p.plain, "\n")
+    return y
 end
 
 local function refresh(p)
@@ -429,14 +591,19 @@ local function refresh(p)
     local pl = state.selected and TS:Player(state.selected)
     if not pl then
         p.name:SetText(""); p.ident:SetText(""); p.guild:SetText(""); p.info:SetText(""); p.clear:Hide()
+        resetBlocks(p); hideUnused(p)
+        for _, b in ipairs(p.statBtns) do b:Hide() end
         p.jHead:Hide(); p.jSub:Hide(); p.jAdd:Hide()
         for _, e in ipairs(p.jEntries) do e.head:Hide(); e.text:Hide(); e.edit:Hide(); e.del:Hide() end
         p.icon:SetTexture(nil); p.tree1:Hide(); p.tree2:Hide()
         for _, s in ipairs(p.stats) do s:SetText("") end
         return
     end
-    p.clear:Show()
     local name = state.selected
+    -- (0.44.7) officers' Clear votes only where there are votes to clear, or for a pug
+    local hasVotes = next(pl.votes or {}) ~= nil
+    p.clear:SetShown(hasVotes or not isGuildmate(pl))
+    for _, b in ipairs(p.statBtns) do b:Show() end
     local trees = TS.SetAdventurerIcon(p.icon, pl)
     p.tree1:SetShown(trees ~= nil and trees[2] ~= nil); p.tree2:SetShown(trees ~= nil and trees[1] ~= nil)
     if trees then
@@ -449,25 +616,34 @@ local function refresh(p)
     local who = {}
     if pl.level then who[#who + 1] = "Level " .. pl.level end
     if race then who[#who + 1] = (race.adj:gsub("^%l", string.upper)) end
-    local spec = TS.AdventurerSpecText(pl)
+    -- (0.44.7) with dual spec, the specs seen in our runs, most played first ("Shadow / Holy Priest")
+    local spec, hist = TS:AdventurerSpecLine(name, pl)
     if spec ~= "" then who[#who + 1] = spec end
     p.ident:SetText(table.concat(who, " · "))
+    p.specHist = hist
     local mt = meetings()[name]
     local HOW = { road = " on the road", quest = " on a quest", bg = ", in battle" }
     local _, tier = TS:Familiarity(name)
     p.guild:SetText((tier and ("|cffffd200" .. tier .. "|r  ·  ") or "") .. (pl.guild and ("<" .. pl.guild .. ">  ") or "")
         .. (mt and ("First met" .. (HOW[mt.how] or "") .. " in " .. (mt.where or "?") .. ", " .. date("%b %d, %Y", mt.t)) or "")
         .. (pl.tsVersion and ("  ·  uses TavernScribe " .. tostring(pl.tsVersion)) or ""))
-    p.stats[1]:SetText(tostring(pl.runs or 0))
-    p.stats[2]:SetText(tostring(pl.withMe or 0))
-    p.stats[3]:SetText(tostring(#(pl.cards or {})))
+    -- (0.44.7) the tiles, worked out from the same stored runs as the dungeon list
+    local counts = TS:AdventurerCounts(name)
+    for i, t in ipairs(TS.ADVENTURER_TILES) do
+        p.stats[i]:SetText(tostring(counts[t.key] or 0))
+        p.statBtns[i].extra = nil
+    end
+    p.statBtns[4].extra = counts.shared > 0 and (counts.cards - counts.shared .. " their own, " .. counts.shared .. " shared") or nil
+    if hist and #hist > 1 then
+        local parts = {}
+        for _, e in ipairs(hist) do parts[#parts + 1] = e.spec .. " in " .. e.n .. (e.n == 1 and " run" or " runs") end
+        p.statBtns[1].extra = "Specs seen: " .. table.concat(parts, ", ")
+    end
     local w = (p.sf.GetWidth and p.sf:GetWidth()) or 0
     if not w or w < 100 then w = 440 end
-    p.info:SetWidth(w)
     p.body:SetWidth(w)
-    p.info:SetText(profileText(name, pl))
     -- the journal under the profile: newest first, an earlier (undated) note last
-    local y = (p.info:GetStringHeight() or 0) + 16
+    local y = renderProfile(p, name, pl, w) + 16
     p.jHead:Show(); p.jSub:Show(); p.jAdd:Show()
     p.jHead:ClearAllPoints(); p.jHead:SetPoint("TOPLEFT", 0, -y)
     p.jAdd:ClearAllPoints(); p.jAdd:SetPoint("TOPRIGHT", p.body, "TOPRIGHT", 0, -y + 2)

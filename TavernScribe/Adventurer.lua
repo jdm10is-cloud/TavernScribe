@@ -323,9 +323,157 @@ function TS:RecordedContributions(name)
         if tot.taken > 0 then t[#t + 1] = fmt(tot.taken) .. " damage taken" end
         if #t > 0 then out[#out + 1] = "In all: " .. table.concat(t, " · ") end
     end
-    local cards = 0
-    for _, c in ipairs(p.cards or {}) do if not c.sh then cards = cards + 1 end end
-    if cards > 0 then out[#out + 1] = "Cards earned: " .. cards end
+    -- (0.44.7) the same count as the Cards tile: every card award, with the shared ones named
+    local c = self:AdventurerCounts(name)
+    if c.cards > 0 then out[#out + 1] = "Card awards: " .. c.cards .. (c.shared > 0 and (" (" .. c.shared .. " shared with others in the run)") or "") end
+    return out
+end
+
+------------------------------------------------------------------------
+-- (0.44.7) The profile's counters, all from the runs this computer holds (the same list as Dungeons Delved Together):
+--   total  runs recorded with them in it            withMe  of those, the ones you were in yourself
+--   guild  of those, the ones recorded as a guild run of your guild (3+ guild members in a dungeon; in a raid
+--          3+ members and at least half of them from the guild), decided when the run ended
+--   cards  every card award they hold (shared awards included; shared = how many of those were shared)
+-- Read-time only: nothing is written back, so old saved data stays as it is.
+------------------------------------------------------------------------
+function TS:AdventurerCounts(name)
+    local runs = self:AdventurerRuns(name)
+    local out = { total = #runs, withMe = 0, guild = 0, cards = 0, shared = 0 }
+    local myGuild = self.MyGuild and self:MyGuild()
+    for _, run in ipairs(runs) do
+        local mine
+        if self.TookPart then mine = self:TookPart(run) == true else mine = run.members[self.me] ~= nil end
+        if mine then out.withMe = out.withMe + 1 end
+        if run.kind == "guild" and (not myGuild or not run.guildName or run.guildName == myGuild) then out.guild = out.guild + 1 end
+    end
+    local p = self:Player(name)
+    for _, c in ipairs(p and p.cards or {}) do
+        out.cards = out.cards + 1
+        if c.sh then out.shared = out.shared + 1 end
+    end
+    return out
+end
+
+-- (0.44.7) Which specs someone has played in the runs we hold, most played first (ties: most recent, then name).
+-- Each run counts once per spec. Dual spec means one label can't describe everyone, so the header shows the top two.
+function TS:SpecHistory(name)
+    local by, list = {}, {}
+    for _, run in ipairs(self:AdventurerRuns(name)) do
+        local m = run.members[name]
+        local s = m and m.spec
+        if s == "Hybrid" then
+            local id = m.class and TS.SpecIdentity(m)
+            s = (id and id ~= "Hybrid") and id or nil
+        end
+        if type(s) == "string" and s ~= "" then
+            local e = by[s]
+            if not e then e = { spec = s, n = 0, last = 0 }; by[s] = e; list[#list + 1] = e end
+            e.n = e.n + 1
+            e.last = math.max(e.last, run.stop or run.start or 0)
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.n ~= b.n then return a.n > b.n end
+        if a.last ~= b.last then return a.last > b.last end
+        return a.spec < b.spec
+    end)
+    return list
+end
+
+-- "Shadow / Holy Priest" when two or more specs were seen (most played first), else the one-spec text as before
+function TS:AdventurerSpecLine(name, p)
+    p = p or self:Player(name)
+    local h = self:SpecHistory(name)
+    if #h >= 2 and p and p.class then
+        local cls = TS.PHRASES.classNames[p.class]
+        cls = cls and (cls:gsub("^%l", string.upper)) or nil
+        return h[1].spec .. " / " .. h[2].spec .. (cls and (" " .. cls) or ""), h
+    end
+    return TS.AdventurerSpecText(p), h
+end
+
+-- (0.44.7) A guildmate's Background, in place of The Company's Impression (kept for pugs): two or three short
+-- sentences from the record only (where we first met, runs shared, the part they played, the specs seen, a
+-- standout deed). A fact that isn't recorded is left out, never guessed.
+local ROLE_BG = { healer = "kept the company standing as its healer", tank = "held the front as its tank",
+    support = "lent the company their support", damage = "carried the fight to the enemy" }
+function TS:Background(name)
+    local p = self:Player(name)
+    if not p then return "" end
+    local runs = self:AdventurerRuns(name)
+    local c = self:AdventurerCounts(name)
+    local out = {}
+    -- where we first crossed paths
+    local where, when, how
+    local oldest = runs[#runs]
+    if oldest then where, when = oldest.dungeon, oldest.start or oldest.stop end
+    local r = self.Road and self:Road(name)
+    if r and r.met and r.met.t and (not when or r.met.t < when) then where, when, how = r.met.where, r.met.t, r.met.how end
+    local first
+    if where and when then
+        first = "First crossed paths " .. ((how == "road" and "on the road in ") or (how == "quest" and "over a quest in ") or (how == "bg" and "in battle at ") or "in ")
+            .. where .. " on " .. date("%B %d", when)
+    end
+    if c.total > 0 then
+        local shared = c.total .. (c.total == 1 and " run" or " runs") .. " in the record"
+            .. ((c.withMe > 0 and c.withMe < c.total) and (", " .. c.withMe .. " of them with you") or (c.withMe == c.total and c.total > 1 and ", every one with you" or ""))
+        out[#out + 1] = (first and (first .. "; ") or "") .. shared .. "."
+    elseif first then
+        out[#out + 1] = first .. "."
+    end
+    -- the part they played, and the specs they brought
+    if #runs > 0 then
+        local main, mainN = roleOf(self, name, runs)
+        local tot = totals(runs, name)
+        local key = main == "healer" and tot.heal > 0 and "healer" or main == "tank" and tot.taken > 0 and "tank"
+            or main == "support" and "support" or (main and tot.dmg > 0 and "damage") or nil
+        local h = self:SpecHistory(name)
+        local specs = (#h >= 2) and (" as " .. h[1].spec .. " and as " .. h[2].spec) or nil
+        if key then
+            local often = (mainN == #runs and #runs > 1) and "Every time out they " or (#runs == 1 and "In that run they " or "Most often they ")
+            out[#out + 1] = often .. ROLE_BG[key] .. (specs and (", seen" .. specs) or "") .. "."
+        elseif specs then
+            out[#out + 1] = "Seen" .. specs .. "."
+        end
+    end
+    -- a standout deed (their own, not a shared award)
+    local best
+    for _, cd in ipairs(p.cards or {}) do
+        local def = TS.CARDS[cd.c]
+        if def and not cd.sh and (not best or (cd.q or def.quality or 1) > (best.q or 1)) then best = cd end
+    end
+    if best and (best.q or 1) >= 2 then out[#out + 1] = "Best remembered for " .. TS:CardTitle(TS.CARDS[best.c], p.class) .. "." end
+    if #out == 0 then return "A guildmate the record knows little about yet." end
+    return table.concat(out, " ")
+end
+
+-- (0.44.7) Their cards for Deeds on Record: one per card family, rarest first. For several copies, the highest
+-- rarity, then the newest, then the first stored (stable). Returns the actual stored awards.
+function TS:DeedCards(name, max)
+    local p = self:Player(name)
+    local best, order = {}, {}
+    for i, cd in ipairs(p and p.cards or {}) do
+        local def = TS.CARDS[cd.c]
+        if def then
+            local q = cd.q or def.quality or 1
+            local cur = best[cd.c]
+            if not cur then
+                best[cd.c] = { card = cd, q = q, i = i }; order[#order + 1] = cd.c
+            elseif q > cur.q or (q == cur.q and (cd.d or 0) > (cur.card.d or 0)) then
+                best[cd.c] = { card = cd, q = q, i = i }
+            end
+        end
+    end
+    local list = {}
+    for _, k in ipairs(order) do list[#list + 1] = best[k] end
+    table.sort(list, function(a, b)
+        if a.q ~= b.q then return a.q > b.q end
+        if (a.card.d or 0) ~= (b.card.d or 0) then return (a.card.d or 0) > (b.card.d or 0) end
+        return a.i < b.i
+    end)
+    local out = {}
+    for i = 1, math.min(max or #list, #list) do out[i] = list[i].card end
     return out
 end
 

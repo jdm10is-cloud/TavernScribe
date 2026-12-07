@@ -84,6 +84,8 @@ end
 -- (0.44) open a player's card file (from the Company list in My Tales)
 function TS:ShowCards(name)
     state.who = name; state.history = nil; prefs().sel = nil
+    -- (0.44.7) opened for someone: clear the category, rarity and Shiny filters so their file never looks empty
+    prefs().cat, prefs().rarity, prefs().shiny = "All", 0, false
     self:ShowUI("cards")
     self:RefreshUI()
 end

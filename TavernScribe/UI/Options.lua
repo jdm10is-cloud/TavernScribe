@@ -41,6 +41,13 @@ local function build(p)
     check("Tell me in chat when a new tale is written", "storyNotice")
     check("Share guild tales, votes and cards with guildmates who use TavernScribe", "shareGuild",
         "Your own tales (solo and groups of strangers) are never shared with the guild.")
+    -- (0.44.7) the minimap button
+    p.minimap = UI.Check(p, "Show the minimap button", function() return TS:MinimapButtonShown() end,
+        function(v) TS:SetMinimapButtonShown(v) end, "Left-click opens TavernScribe, right-click shows a menu, drag moves it. Also: /ts minimap")
+    p.minimap:SetPoint("TOPLEFT", 10, y)
+    y = y - 28
+    p.checks = p.checks or {}
+    table.insert(p.checks, p.minimap)
 
     header("Adventurers")
     check("Ask me to vote on pugs after a run", "votePopup")
