@@ -297,6 +297,19 @@ local function back(f)
         r.value:SetWordWrap(false)   -- (0.43.3) a value never wraps onto the next row; the name gives way instead
         b.rows[i] = r
     end
+    -- (0.44) the two-column back (Glass Cannon)
+    b.cols = {}
+    for k = 1, 2 do
+        local x, w = (k == 1) and 12 or 82, (k == 1) and 62 or 56
+        local col = { x = x }
+        col.head = UI.Font(b, "GameFontNormalSmall", "", "LEFT"); col.head:SetWidth(w); col.head:SetWordWrap(false)
+        col.big = UI.Font(b, "GameFontHighlight", "", "LEFT"); col.big:SetWidth(w); col.big:SetWordWrap(false)
+        col.items = UI.Font(b, "GameFontHighlightSmall", "", "LEFT"); col.items:SetWidth(w); col.items:SetWordWrap(false)
+        col.items:SetSpacing(0)
+        b.cols[k] = col
+    end
+    b.colDiv = b:CreateTexture(nil, "ARTWORK")
+    b.colDiv:SetColorTexture(1, 0.82, 0, 0.35)
     b.facts = UI.Font(b, "GameFontHighlightSmall", "", "CENTER")
     b.facts:SetWidth(132)
     b.facts:SetWordWrap(true)
@@ -739,6 +752,33 @@ function UI.SetCard(f, card, holder, info, count, copies)
         end
     end
     if fitRows > 0 then y = yy + 4 end
+    -- (0.44) two columns side by side (Glass Cannon): a header, a big figure and up to three name/value pairs each;
+    -- every line is one line (clipped, never wrapped), so a value can't run into the next row
+    local colH = 0
+    for k, col in ipairs(b.cols) do
+        local d = data.cols and data.cols[k]
+        if d then
+            col.head:SetText("|cffffd200" .. d.head .. "|r")
+            col.big:SetText(d.big or "")
+            local lines = {}
+            for _, it in ipairs(d.items) do
+                lines[#lines + 1] = (it[1] or "")
+                lines[#lines + 1] = "|cffb0b0b0" .. (it[2] or "") .. "|r"
+            end
+            col.items:SetText(table.concat(lines, "\n"))
+            col.head:ClearAllPoints(); col.head:SetPoint("TOPLEFT", b, "TOPLEFT", col.x, -y)
+            col.big:ClearAllPoints(); col.big:SetPoint("TOPLEFT", b, "TOPLEFT", col.x, -(y + 12))
+            col.items:ClearAllPoints(); col.items:SetPoint("TOPLEFT", b, "TOPLEFT", col.x, -(y + 28))
+            col.head:Show(); col.big:Show(); col.items:Show()
+            colH = math.max(colH, 28 + 11 * 2 * #d.items)
+        else col.head:Hide(); col.big:Hide(); col.items:Hide() end
+    end
+    b.colDiv:SetShown(colH > 0)
+    if colH > 0 then
+        b.colDiv:ClearAllPoints(); b.colDiv:SetPoint("TOPLEFT", b, "TOPLEFT", 76, -y); b.colDiv:SetSize(1, colH)
+        y = y + colH + 4
+        room = room - colH - 4
+    end
     b.facts:ClearAllPoints()
     b.facts:SetPoint("TOP", b, "TOP", 0, -y)
     b.facts:SetShown(factsH > 0 and factsH <= room)

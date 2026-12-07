@@ -7,7 +7,22 @@
 local ADDON, TS = ...
 local UI = TS.UI
 
-local state = { search = "", show = "pugs", selected = nil, sort = "seen", class = "all" }
+local state = { search = "", show = "pugs", selected = nil, sort = "seen", class = "all", seen = "all" }
+-- (0.44) "Seen by": a person I met myself (in a run I was in, on the road, in a battleground), or one I only know
+-- through a guildmate's shared tale. Worked out from what is stored, so it covers people met before 0.44 too.
+local SEEN = {
+    { text = "Everyone", value = "all" },
+    { text = "Me", value = "me" },
+    { text = "Guildmates", value = "guildmates" },
+}
+function TS:SeenByMe(name)
+    for _, run in pairs(self.db.runs or {}) do
+        if run.members and run.members[name] and run.members[self.me] then return true end
+    end
+    local r = self.db.roads and self.db.roads[name]
+    if r and (r.met or r.outings or r.bg) then return true end
+    return false
+end
 local SORTS = {
     { text = "Last seen", value = "seen" },
     { text = "First met", value = "met" },
@@ -68,7 +83,7 @@ function TS:ShowAdventurer(name)
     local p = self:Player(name)
     local myGuild = self:MyGuild()
     if p then state.show = (myGuild and p.guild == myGuild) and "guild" or "pugs" end
-    state.search, state.class = "", "all"
+    state.search, state.class, state.seen = "", "all", "all"
     self:ShowUI("adventurers")
     self:RefreshUI()
 end
@@ -83,7 +98,8 @@ local function list()
             local isGuild = myGuild and p.guild == myGuild
             if (state.show == "all" or (state.show == "guild") == (isGuild and true or false))
                 and (q == "" or name:lower():find(q, 1, true))
-                and (state.class == "all" or p.class == state.class) then
+                and (state.class == "all" or p.class == state.class)
+                and (state.seen == "all" or (TS:SeenByMe(name) == (state.seen == "me"))) then
                 local mt = met[name] or {}
                 out[#out + 1] = { key = name, name = name, p = p, metAt = mt.t, metWhere = mt.where, runs = mt.n or 0,
                     seen = p.lastSeen or mt.last or 0, rep = TS:ReputationScore(p), together = (mt.n or 0) + ((TS.db.roads or {})[name] and ((TS.db.roads[name].outings or 0) + (TS.db.roads[name].bg and TS.db.roads[name].bg.n or 0)) or 0) }
@@ -212,6 +228,11 @@ local function build(p)
     p.sortLabel:SetPoint("LEFT", p.classDD, "RIGHT", 10, 0)
     p.sort = UI.Dropdown(p, 150, function() return SORTS end, function() return state.sort end, function(v) state.sort = v; TS:RefreshUI() end, "Last seen")
     p.sort:SetPoint("LEFT", p.sortLabel, "RIGHT", 6, 0)
+    -- (0.44) who saw them: me, a guildmate (heard of through one), or everyone
+    p.seenLabel = UI.Font(p, "GameFontNormalSmall", "Seen by", "LEFT")
+    p.seenLabel:SetPoint("LEFT", p.sort, "RIGHT", 10, 0)
+    p.seenBy = UI.Dropdown(p, 110, function() return SEEN end, function() return state.seen end, function(v) state.seen = v; TS:RefreshUI() end, "Everyone")
+    p.seenBy:SetPoint("LEFT", p.seenLabel, "RIGHT", 6, 0)
 
     local left = UI.Panel(p)
     left:SetPoint("TOPLEFT", 0, -30)
@@ -341,6 +362,18 @@ local function profileText(name, pl)
                 lines[#lines + 1] = "   |cffdddddd" .. e.text .. "|r"
             end
             lines[#lines + 1] = "   |cff808080" .. #g.entries .. (#g.entries == 1 and " testimony" or " testimonies") .. " · " .. g.ballots .. (g.ballots == 1 and " submitted ballot" or " submitted ballots") .. "|r"
+        end
+        lines[#lines + 1] = ""
+    end
+    -- (0.44) votes heard from guildmates for runs this computer doesn't hold: display only, never counted
+    local heard = TS:HeardVotesFor(name)
+    if #heard > 0 then
+        lines[#lines + 1] = GOLD .. "Heard from the Guild|r  |cffaaaaaaVotes on expeditions not in this chronicle (not counted)|r"
+        for i = 1, math.min(8, #heard) do
+            local e = heard[i]
+            local words = {}
+            for _, v in ipairs(TS.ParsePicks(e.v)) do words[#words + 1] = TS.VoteColor(v) .. TS:VoteName(v, pl) .. "|r" end
+            lines[#lines + 1] = "   " .. TS.short(e.by) .. " voted: " .. table.concat(words, " · ") .. "  |cffaaaaaa" .. date("%B %d, %Y", e.at or 0) .. "|r"
         end
         lines[#lines + 1] = ""
     end

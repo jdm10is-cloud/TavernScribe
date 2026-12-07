@@ -267,6 +267,37 @@ function TS:CardBack(card, holder)
             out.facts[#out.facts + 1] = TS.FellLine(falls)
         end
         if not taken and #out.facts == 0 then out.facts[#out.facts + 1] = "What hit them wasn't recorded for this expedition" end
+    elseif card.c == "glasscannon" then
+        -- (0.44) "Two halves": the Cannon (damage, its top three abilities) beside the Glass (the falls and where each
+        -- happened), and the damage for every fall under them. Only what was stored: nothing for a half that isn't.
+        local s = m and m.stats or {}
+        local spells = s.dmgSpells or s.dmgBy
+        local list = sortedPairs(spells)
+        local total = tonumber(s.dmg) or 0
+        if total == 0 then for _, pr in ipairs(list) do total = total + pr[2] end end
+        local falls = {}
+        for _, d in ipairs(run and run.deathLog or {}) do
+            if d.who == holder then falls[#falls + 1] = d.kind == "boss" and (d.enc or "A boss") or (d.kind == "trash" and "Between bosses" or "Unrecorded") end
+        end
+        local nfalls = #falls > 0 and #falls or (tonumber(s.deaths) or 0)
+        local cannon = { head = "Cannon", big = total > 0 and TS.ShortNumber(total) or nil, items = {} }
+        for i = 1, math.min(3, #list) do cannon.items[#cannon.items + 1] = { list[i][1], TS.ShortNumber(list[i][2]) } end
+        local glass = { head = "Glass", big = nfalls > 0 and (nfalls .. (nfalls == 1 and " fall" or " falls")) or nil, items = {} }
+        local where, order = {}, {}
+        for _, w in ipairs(falls) do
+            if not where[w] then where[w] = 0; order[#order + 1] = w end
+            where[w] = where[w] + 1
+        end
+        local pos = {}
+        for i, w in ipairs(order) do pos[w] = i end
+        table.sort(order, function(a, b) if where[a] ~= where[b] then return where[a] > where[b] end return pos[a] < pos[b] end)
+        for i = 1, math.min(3, #order) do glass.items[#glass.items + 1] = { order[i], "x" .. where[order[i]] } end
+        if #order == 0 and nfalls > 0 then glass.items[1] = { "Where wasn't recorded", "" } end
+        out.cols = { cannon, glass }
+        if total > 0 and nfalls > 0 then
+            out.facts[#out.facts + 1] = TS.ShortNumber(math.floor(total / nfalls)) .. " damage for every fall"
+        end
+        out.facts[#out.facts + 1] = "|cff9a9a9aHit the hardest. Broke the most.|r"
     elseif card.c == "floor" and run and run.deathLog then
         -- (0.40) each fall and where it happened: a boss by name, other fighting, or not known
         out.rowsTitle = "Where they fell"

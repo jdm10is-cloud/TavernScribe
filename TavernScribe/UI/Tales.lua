@@ -377,6 +377,20 @@ local function build(p)
     local function cur() return state.selected and TS.db.runs[state.selected] end
     p.retell = UI.Button(right, "Another Telling", 120, 22, function() local run = cur(); if run then TS:ShowAnotherTelling(run) end end)
     p.retell:SetPoint("TOPRIGHT", -12, -8)
+    -- (0.44) the Company: who was in this tale. Click a name for their adventure profile, "Cards" for their card file.
+    p.roster = CreateFrame("Frame", nil, right, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    p.roster:SetPoint("TOPRIGHT", -12, -62)
+    p.roster:SetFrameLevel((right:GetFrameLevel() or 1) + 20)
+    if p.roster.SetBackdrop then
+        p.roster:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        p.roster:SetBackdropColor(0, 0, 0, 0.92)
+    end
+    p.roster:Hide()
+    p.roster.rows = {}
+    p.companyBtn = UI.Button(right, "Company", 80, 22, function()
+        p.roster:SetShown(not p.roster:IsShown()); TS:RefreshUI()
+    end)
+    p.companyBtn:SetPoint("RIGHT", p.retell, "LEFT", -6, 0)
     -- (0.39) the tellings as tabs, the one being read marked, with a line saying what it is
     p.tabOther = UI.TabButton(right, "Other Tellings", 128, 22, function()
         local run = cur(); if not run then return end
@@ -436,6 +450,40 @@ local function build(p)
     p.retell:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- the Company list under a tale: names sorted, me first
+function TS:DrawRoster(p, run)
+    local R = p.roster
+    if not R then return end
+    local names = {}
+    for n in pairs(run.members or {}) do names[#names + 1] = n end
+    table.sort(names, function(a, b)
+        if (a == TS.me) ~= (b == TS.me) then return a == TS.me end
+        return a < b
+    end)
+    p.companyBtn:SetText(R:IsShown() and "Company ^" or "Company v")
+    if not R:IsShown() then return end
+    for i, n in ipairs(names) do
+        local row = R.rows[i]
+        if not row then
+            row = {}
+            row.name = UI.Button(R, "", 110, 18, function(self) if self.who then TS:ShowAdventurer(self.who) end end)
+            row.name:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 20)
+            row.name:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            row.name:SetScript("OnClick", function(self, btn)
+                if not self.who then return end
+                if btn == "RightButton" then TS:ShowCards(self.who) else TS:ShowAdventurer(self.who) end
+            end)
+            row.cards = UI.Button(R, "Cards", 46, 18, function(self) if self.who then TS:ShowCards(self.who) end end)
+            row.cards:SetPoint("LEFT", row.name, "RIGHT", 4, 0)
+            R.rows[i] = row
+        end
+        row.name.who, row.cards.who = n, n
+        row.name:SetText(TS.short(n)); row.name:Show(); row.cards:Show()
+    end
+    for i = #names + 1, #R.rows do R.rows[i].name:Hide(); R.rows[i].cards:Hide() end
+    R:SetSize(180, 16 + #names * 20)
+end
+
 local function refresh(p)
     p.filter:Refresh()
     local hidden = TS.db.settings.talesListHidden
@@ -462,6 +510,8 @@ local function refresh(p)
     for _, c in ipairs(p.cards) do c:Hide() end
     p.voteBtn:Hide()
     p.copyBtn:SetShown(run ~= nil)
+    p.companyBtn:SetShown(run ~= nil)
+    if not run then p.roster:Hide() end
     p.retell:SetShown(run ~= nil)
     p.fav:Hide(); p.discard:Hide(); p.tellPrev:Hide(); p.tellNext:Hide(); p.tellText:SetText("")
     p.tabFirst:Hide(); p.tabCompany:Hide(); p.tabOther:Hide()
@@ -521,6 +571,7 @@ local function refresh(p)
     end
     local s = TS:Story(run)
     TS:DrawTale(p, run, s)
+    TS:DrawRoster(p, run)
     if p.cardRun ~= run.id then p.cardRun, p.cardPage = run.id, 1 end
     local list = run.cards or {}
     local step = UI.CARD_W * scale + 8

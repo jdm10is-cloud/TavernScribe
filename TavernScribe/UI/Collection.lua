@@ -77,6 +77,13 @@ local function seenSet(holder)
     return TS.db.cardSeen[holder]
 end
 
+-- (0.44) open a player's card file (from the Company list in My Tales)
+function TS:ShowCards(name)
+    state.who = name; state.history = nil; prefs().sel = nil
+    self:ShowUI("cards")
+    self:RefreshUI()
+end
+
 local CATS = { "All", "Class", "Combat", "Company", "Curiosities" }
 local RARITIES = { { text = "All rarities", value = 0 }, { text = "Common", value = 1 }, { text = "Uncommon", value = 2 },
     { text = "Rare", value = 3 }, { text = "Epic", value = 4 }, { text = "Legendary", value = 5 } }

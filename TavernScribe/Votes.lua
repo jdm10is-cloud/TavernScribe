@@ -485,6 +485,8 @@ TS.handlers.VO = function(self, data, sender)
     if t.p == self.me or t.p == sender then return end -- a vote is never about the one reading it, or by its subject
     local run = self.db.runs[t.r]
     if not run then
+        -- (0.44) display-only record from a verified guildmate (a retraction, an empty vote, removes it)
+        self:HearVote(t.r, t.p, sender, t.v, TS.now())
         -- the tale hasn't reached us yet; keep the vote for when it does
         self.db.pendingVotes = self.db.pendingVotes or {}
         table.insert(self.db.pendingVotes, { r = t.r, p = t.p, v = t.v, from = sender, at = TS.now() })
@@ -499,6 +501,88 @@ TS.handlers.VO = function(self, data, sender)
     run.story = nil
     self:RecountReputation(t.p)
     self:Fire("TALES_CHANGED")
+end
+
+------------------------------------------------------------------------
+-- (0.44) Votes heard for runs we don't hold. A small per-person record for the profile only: guild-only
+-- (the voter must be a verified guildmate, I must be in a guild), never counted in reputation, never sent on.
+-- Votes cast after a seal never leave their caster's computer, so none can arrive here. A run that reaches
+-- us later is judged by its own ballots and its heard votes are dropped.
+------------------------------------------------------------------------
+function TS:HearVote(runId, pug, voter, vote, at)
+    if type(runId) ~= "string" and type(runId) ~= "number" then return false end
+    if type(pug) ~= "string" or type(voter) ~= "string" or type(vote) ~= "string" then return false end
+    if pug == self.me or pug == voter or not self:MyGuild() or not self:IsGuildmate(voter) then return false end
+    local H = self.db.heardVotes
+    if vote == "" then
+        local per = H and H[pug]
+        if per then
+            per[runId .. "|" .. voter] = nil
+            if not next(per) then H[pug] = nil end
+        end
+        return true
+    end
+    if #TS.ParsePicks(vote) == 0 then return false end
+    self.db.heardVotes = H or {}
+    H = self.db.heardVotes
+    H[pug] = H[pug] or {}
+    H[pug][runId .. "|" .. voter] = { r = runId, by = voter, v = vote, at = at }
+    return true
+end
+
+-- heard votes about one person, newest first, skipping runs we now hold
+function TS:HeardVotesFor(name)
+    local out = {}
+    for key, e in pairs(self.db.heardVotes and self.db.heardVotes[name] or {}) do
+        if self.db.runs[e.r] then self.db.heardVotes[name][key] = nil
+        else out[#out + 1] = e end
+    end
+    table.sort(out, function(a, b) return (a.at or 0) > (b.at or 0) end)
+    return out
+end
+
+-- ask the guild for the votes its members cast on runs I don't hold (like the tale catch-up)
+function TS:SendVoteCatchUp()
+    if not self.db.settings.shareGuild or not IsInGuild() or not self:MyGuild() then return end
+    local ids = {}
+    for id, run in pairs(self.db.runs) do if run.kind == "guild" then ids[#ids + 1] = id end end
+    table.sort(ids)
+    local list = {}
+    for i = 1, math.min(60, #ids) do list[i] = ids[i] end
+    self:Send("VQ", TS.Serialize(list), "GUILD")
+end
+TS:On("READY", function(self) C_Timer.After(35, function() TS:SendVoteCatchUp() end) end)
+
+TS.handlers.VQ = function(self, data, sender)
+    if not self.db.settings.shareGuild or not self:IsGuildmate(sender) then return end
+    local have = {}
+    for _, id in ipairs(TS.Deserialize(data) or {}) do have[id] = true end
+    local cutoff = TS.now() - 30 * 86400
+    local out = {}
+    for id, run in pairs(self.db.runs) do
+        -- only my own ballots, and only those cast before any seal (run.votes never holds a later one)
+        if run.kind == "guild" and not have[id] and (run.stop or 0) > cutoff and run.guildName == self:MyGuild() then
+            for pug, per in pairs(run.votes or {}) do
+                if per[self.me] and per[self.me] ~= "" then out[#out + 1] = { r = id, p = pug, m = per[self.me], at = run.stop } end
+            end
+        end
+    end
+    table.sort(out, function(a, b) return (a.at or 0) > (b.at or 0) end)
+    local part = {}
+    for i = 1, math.min(40, #out) do part[i] = out[i] end
+    if #part > 0 then self:Send("VR", TS.Serialize(part), "WHISPER", sender) end
+end
+
+TS.handlers.VR = function(self, data, sender)
+    local list = TS.Deserialize(data)
+    if type(list) ~= "table" or not self.db.settings.shareGuild then return end
+    local n = 0
+    for i, e in ipairs(list) do
+        if i > 40 then break end
+        if type(e) == "table" and e.r and not self.db.runs[e.r] and type(e.at) == "number"
+            and self:HearVote(e.r, e.p, sender, e.m, e.at) then n = n + 1 end
+    end
+    if n > 0 then self:Fire("TALES_CHANGED") end
 end
 
 function TS:ApplyPendingVotes(run)
