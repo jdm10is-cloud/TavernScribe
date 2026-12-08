@@ -763,6 +763,22 @@ local function refresh(p)
     TS:DrawTale(p, run, s)
     if p.cardRun ~= run.id then p.cardRun, p.cardPage = run.id, 1 end
     local list = TS:VisibleCards(run.cards, nil, run)   -- (0.44.8) a combo's parts hidden (saved data untouched)
+    -- (0.44.11) Company cards (group and pair bonds) earned in this run live only in the collection: show my
+    -- copies first on the tale's strip (display only, saved data untouched)
+    local mine = TS.me and TS:Player(TS.me)
+    if mine and mine.cards then
+        local bonds = {}
+        for _, c in ipairs(mine.cards) do
+            if c.bond and c.r == run.id and TS.CARDS[c.c] then
+                local copy = {}
+                for k, v in pairs(c) do copy[k] = v end
+                copy.who = TS.me
+                bonds[#bonds + 1] = copy
+            end
+        end
+        table.sort(bonds, function(a, b) return (a.q or 1) > (b.q or 1) end)
+        for i = #bonds, 1, -1 do table.insert(list, 1, bonds[i]) end
+    end
     local step = UI.CARD_W * scale + 8
     local width = (p.right:GetWidth() or 600) - 28
     local perPage = math.max(1, math.floor(width / step))

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.11
+
+- Company cards (Three for the Road and the other group and pair bond cards) earned in a run now show on that run's tale, first in the card strip. Before, they were only in the collection. Display only: saved data is unchanged, so tales already told (A Remedy for the Road included) show them too.
+
 ## 0.44.10
 
 - The Shocker is now harder everywhere, old cards included. Cards awarded before 0.44.8 kept the rarity the old steps (10/20/30/40/60) gave them, so a 67-interrupt run still showed Legendary. Every Shocker is now shown on the current steps for its run's length: the card face, gems, border, tooltip, collection (best copy, rarity filter, Legendary count), history list, profile, tale text and the "New Tier" badge. Saved awards are not rewritten. A card can show lower than it was saved, never higher. If the run isn't saved any more, the base steps apply. If the class is unknown (a Mage's steps differ), the card shows as saved.
