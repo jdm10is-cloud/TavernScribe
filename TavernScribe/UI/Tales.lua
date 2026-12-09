@@ -10,7 +10,7 @@ TS.L.TALES_OTHERS = "Tales You Missed"
 TS.L.TALES_OTHERS_TIP = "Guild tales from runs you didn't join."
 local state = { filter = "mine", selected = nil }
 local FILTERS = {
-    { text = "My Tales", value = "mine", tooltip = "Every tale you took part in, on any of your characters, whoever wrote it down." },
+    { text = "My Tales", value = "mine", tooltip = "Every tale you took part in, whoever wrote it down." },
     { text = "Guild Tales", value = "guild", tooltip = "Every tale recorded for your guild, yours included." },
     { text = TS.L.TALES_OTHERS, value = "others", tooltip = TS.L.TALES_OTHERS_TIP },
     { text = "All tales", value = "all", tooltip = "Everything this account has kept: other characters' and other guilds' tales too." },
@@ -40,17 +40,6 @@ function TS:TookPart(run, me)
     return false
 end
 
--- (0.44.13) "My Tales" is the player's, not only the character logged in: a run any character of this account
--- (db.my) took part in counts. Before, an alt with no runs of its own saw an empty My Tales. true / false / nil.
-function TS:MyTale(run)
-    local t = self:TookPart(run)
-    if t then return true end
-    for name in pairs(self.db and self.db.my or {}) do
-        if name ~= self.me and self:TookPart(run, name) == true then return true end
-    end
-    return t
-end
-
 function TS:IsGuildTale(run)
     if run.kind ~= "guild" then return false end
     local g = self.MyGuild and self:MyGuild()
@@ -60,9 +49,9 @@ end
 function TS:TaleInFilter(run, filter)
     filter = filter or state.filter
     if filter == "all" then return true end
-    if filter == "mine" then return self:MyTale(run) == true end
+    if filter == "mine" then return self:TookPart(run) == true end
     if filter == "guild" then return self:IsGuildTale(run) end
-    if filter == "others" then return self:IsGuildTale(run) and self:MyTale(run) == false end
+    if filter == "others" then return self:IsGuildTale(run) and self:TookPart(run) == false end
     return true
 end
 
@@ -443,7 +432,7 @@ local function build(p)
         row.icon:SetTexture(run.kind == "guild" and "Interface\\Icons\\INV_Misc_Book_09" or "Interface\\Icons\\INV_Misc_Book_07")
         row.text:SetText("|cffffd200" .. s.title .. "|r")
         -- (0.44.6) in the wider lists, a tale you took part in says so (0.44.10: a tick on line 1, not on line 2)
-        local there = state.filter ~= "mine" and TS:MyTale(run) == true
+        local there = state.filter ~= "mine" and TS:TookPart(run) == true
         row.tsThere:SetShown(there)
         if TS:NeedsMyVote(run) then row.right:SetText(TS:IsVotePending(run) and "|cffff9933Vote pending|r" or "|cffff9933vote|r") end
         local rw = (row.right:GetText() or "") ~= "" and (row.right:GetStringWidth() or 0) or 0
