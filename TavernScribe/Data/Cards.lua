@@ -313,7 +313,8 @@ function TS.CardCategories(id)
     local out = {}
     for _, cat in ipairs(TS.CARD_CATEGORIES) do
         local hit = CAT[cat][id]
-        if not hit and def then
+        if def and def.classCard then hit = cat == "Class" or (cat == "Curiosities" and def.kind == "comedy")
+        elseif not hit and def then
             -- ladders: the foes in a row and in one fight are the company's; killing blows are combat
             if def.ladder == "chain" or def.ladder == "pull" then hit = cat == "Company"
             elseif def.ladder == "streak" then hit = cat == "Combat"

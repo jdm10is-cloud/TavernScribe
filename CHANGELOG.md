@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.44.12
+
+- 82 new class cards across all nine classes, in the Class category. Each has one condition. Rarity comes from the number reached, uses flat steps (no level scaling) and counts per dungeon run.
+- They draw on four new shared pieces:
+  - a cast counter by spell name, with ranks summed (your casts, plus party casts when the game shows them)
+  - per-run spell totals from the damage meter, summed over every fight
+  - an uptime sampler: your own buffs are timed on change, target and party auras are checked every second, the first 3s of each fight are skipped, and only fights of 20s or more count
+  - a nameplate debuff count about 1s after a cast
+- Cards built on something the game may not show switch to a fallback automatically and say so on the card. These are: Closing Time, Last Orders, Firm Footing, Wait Up and Special Delivery.
+- Card faces can carry a per-award quote. This is used by Shock Treatment (damage vs healing split) and Staff Reduction (which demon).
+
 ## 0.44.11
 
 - Company cards (Three for the Road and the other group and pair bond cards) earned in a run now show on that run's tale, first in the card strip. Before, they were only in the collection. Display only: saved data is unchanged, so tales already told (A Remedy for the Road included) show them too.
@@ -7,7 +18,7 @@
 ## 0.44.10
 
 - The Shocker is now harder everywhere, old cards included. Cards awarded before 0.44.8 kept the rarity the old steps (10/20/30/40/60) gave them, so a 67-interrupt run still showed Legendary. Every Shocker is now shown on the current steps for its run's length: the card face, gems, border, tooltip, collection (best copy, rarity filter, Legendary count), history list, profile, tale text and the "New Tier" badge. Saved awards are not rewritten. A card can show lower than it was saved, never higher. If the run isn't saved any more, the base steps apply. If the class is unknown (a Mage's steps differ), the card shows as saved.
-- Tales list: the dungeon · date line now has its own full line and is never cut off. "You were there" is a small tick at the end of the title line, with a tooltip. Only the title is ever shortened. If a dungeon name were ever too long, it is abbreviated (SM - Graveyard) and the date stays whole.
+- Tales list: the dungeon Ã‚Â· date line now has its own full line and is never cut off. "You were there" is a small tick at the end of the title line, with a tooltip. Only the title is ever shortened. If a dungeon name were ever too long, it is abbreviated (SM - Graveyard) and the date stays whole.
 
 ## 0.44.9
 
@@ -18,7 +29,7 @@
 - Blessed Are the Clean now replaces The Cure-All and Power Stripped Away for the same person in the same run. New runs award only the combo. Old tales still keep the stored cards but no longer show them, so tales, card strips, profiles, Deeds, the Collection, reputation and the vote popup all count the same way.
 - The dispel card backs explain the gap with the meter. Blizzard's Dispels number counts every removal, but a card counts only the auras it can sort as an enemy buff stripped or an ally harm cleansed. Unsorted names are now listed ("+N more on the meter's Dispels, not sorted").
 - Totem cleanses: Blizzard's meter doesn't credit totems. When the combat log is available, cleanses by a totem we saw a member summon are listed on the back ("Totems also cleansed N"). They are never added to the card number.
-- The Shocker: the base steps are now 10/20/35/55/80 (was 10/20/30/40/60). In runs longer than 60 minutes, steps 2 to 5 scale with run length (minutes/60, capped at 3×). Cards already awarded keep their stored rarity.
+- The Shocker: the base steps are now 10/20/35/55/80 (was 10/20/30/40/60). In runs longer than 60 minutes, steps 2 to 5 scale with run length (minutes/60, capped at 3Ãƒâ€”). Cards already awarded keep their stored rarity.
 - Tales list: "(you)" and "You were there" have their own space and no longer overlap the name, Cards button or dungeon line. The dungeon is now in soft gold and the date lighter, one font size up.
 ## 0.44.7
 - Adventurers profile, the numbers: four tiles, each explained on hover, all worked out from the same stored runs as Dungeons Delved Together, so they agree. Runs recorded (every run this chronicle holds with them in it), With you (the ones you were in), Guild runs (the ones recorded as a guild run of your guild: 3+ guild members in a dungeon, or 3+ and at least half a raid, decided when the run ended), Cards (every card award, shared ones included; the hover says how many were shared). Before, "Guild runs" only counted runs where that person was *not* in the recorder's guild, so a guildmate always read 0.

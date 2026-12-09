@@ -675,6 +675,9 @@ function TS:ComputeAwardsInScope(run)
         end
     end
 
+    -- (0.44.12) class cards (ClassCards.lua): their own flat steps, rarity set there
+    if self.ClassCardAwards then TS.Safe("classcards", self.ClassCardAwards, self, run, add, meter) end
+
     -- the test thresholds: a performance card's rarity is what its number reaches (and below the first step,
     -- no card at all); every result is kept for /ts calibrate either way
     local kept = {}
