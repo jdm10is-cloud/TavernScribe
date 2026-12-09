@@ -209,10 +209,37 @@ local function broker()
     })
 end
 
+-- (0.44.15) Make sure the button is up after login. Only an explicit hide (minimap.hide = true) keeps it down;
+-- a missing setting means shown. PLAYER_LOGIN can come before the minimap has its final size, and button
+-- collectors (One For All and the like) sweep and hide minimap buttons during login, so the button is shown
+-- again on entering the world and once more 2 s and 6 s later. A button a collector has re-parented is left
+-- where the collector put it (no position fight); we only make sure our own Show state is on.
+function TS:EnsureMinimapButton()
+    if not TS.db or not TS:MinimapButtonShown() then return end
+    local b = create()
+    if b:GetParent() == Minimap then place() end
+    if not b:IsShown() then b:Show() end
+end
+
+local function ensureSoon()
+    TS:EnsureMinimapButton()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(2, function() TS:EnsureMinimapButton() end)
+        C_Timer.After(6, function() TS:EnsureMinimapButton() end)
+    end
+end
+
 TS:On("READY", function()
     if not TS.db then return end
-    if TS:MinimapButtonShown() then create():Show() end
     pcall(broker)
+    ensureSoon()
+end)
+
+local pew = CreateFrame("Frame")
+pew:RegisterEvent("PLAYER_ENTERING_WORLD")
+pew:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+    ensureSoon()
 end)
 
 -- /ts minimap (show or hide it), /ts minimap show, /ts minimap hide, /ts minimap reset
@@ -228,7 +255,10 @@ SlashCmdList.TAVERNSCRIBE = function(msg)
         return
     end
     local on
-    if arg == "show" then on = true elseif arg == "hide" then on = false else on = not TS:MinimapButtonShown() end
+    if arg == "show" then on = true elseif arg == "hide" then on = false else
+        -- a plain toggle: if the setting says shown but something else has hidden the button, show it (one command, not two)
+        on = not (TS:MinimapButtonShown() and button and button:IsShown())
+    end
     TS:SetMinimapButtonShown(on)
     TS.Print("Minimap button " .. (on and "shown." or "hidden. /ts minimap shows it again."))
 end
