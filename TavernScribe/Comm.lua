@@ -114,8 +114,39 @@ local function pump()
     C_Timer.After(0.12, pump)
 end
 
+------------------------------------------------------------------------
+-- (0.44.14) Who we talk to: only our own group and our own guild, never anyone else out in the world
+------------------------------------------------------------------------
+TS.ALLOWED_CHANNELS = { GUILD = true, PARTY = true, RAID = true, INSTANCE_CHAT = true, GROUP = true, WHISPER = true }
+
+function TS:InMyGroup(name)
+    name = name and TS.full(name)
+    if not name or not (IsInGroup and IsInGroup()) then return false end
+    for _, u in ipairs(self:GroupUnits()) do
+        if u ~= "player" and TS.UnitFull(u) == name then return true end
+    end
+    return false
+end
+
+-- true when this player is in our party/raid right now, or on our guild's roster
+function TS:GroupOrGuild(name)
+    if not name or TS.secret(name) then return false end
+    if self:InMyGroup(name) then return true end
+    return (IsInGuild and IsInGuild() and self:IsGuildmate(name)) and true or false
+end
+
+-- a message we accept: the sender is in our group or guild. The game only delivers GUILD messages from
+-- guildmates, so while our guild roster hasn't loaded yet (right after login) the GUILD channel stands in for it.
+function TS:AcceptSender(sender, channel)
+    if self:GroupOrGuild(sender) then return true end
+    if channel == "GUILD" and IsInGuild and IsInGuild() and not next(TS.guildRoster or {}) then return true end
+    return false
+end
+
 -- kind: 2-letter message type; payload: string
 function TS:Send(kind, payload, channel, target)
+    if not TS.ALLOWED_CHANNELS[channel] then TS.stats.refused = (TS.stats.refused or 0) + 1; return end
+    if channel == "WHISPER" and not self:GroupOrGuild(target) then TS.stats.refused = (TS.stats.refused or 0) + 1; return end
     if channel == "GUILD" and not IsInGuild() then return end
     if (channel == "PARTY" or channel == "RAID") and not IsInGroup() then return end
     if channel == "GROUP" then
@@ -153,6 +184,8 @@ TS:RegisterEvent("CHAT_MSG_ADDON", function(self, prefix, text, channel, sender)
     if prefix ~= TS.PREFIX or not text or TS.secret(text) then return end
     sender = TS.full(sender)
     if not sender or sender == self.me then return end
+    -- (0.44.14) strangers out in the world are ignored: nothing they send is read or remembered
+    if not self:AcceptSender(sender, channel) then self.stats.ignored = (self.stats.ignored or 0) + 1; return end
     local kind, id, i, n, part = text:match("^(%w%w)%^(%w+)%^(%d+)%^(%d+)%^(.*)$")
     if not kind then return end
     i, n = tonumber(i), tonumber(n)
