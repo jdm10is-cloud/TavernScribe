@@ -107,12 +107,21 @@ function TS:CardBack(card, holder)
         -- (0.44.16) who the Mana Tide refilled. Mana restored isn't readable on this client (no mana line in the
         -- meter, no combat log), so the back names people and times, never an amount of mana
         local to = m and m.stats and m.stats.k and m.stats.k.tideTo
+        -- only those who use mana are listed: warriors and rogues have none to refill (a member whose class
+        -- wasn't saved is kept, since it can't be ruled out)
+        local NO_MANA = { WARRIOR = true, ROGUE = true }
         out.rowsTitle = "Refilled by the tide"
         for _, pr in ipairs(sortedPairs(to)) do
-            out.rows[#out.rows + 1] = { TS.first(pr[1]), pr[2], run.members[pr[1]] and run.members[pr[1]].class, times(pr[2]), nil }
+            local cls = run.members[pr[1]] and run.members[pr[1]].class
+            if not NO_MANA[cls] then
+                out.rows[#out.rows + 1] = { TS.first(pr[1]), pr[2], cls, times(pr[2]), nil }
+            end
         end
         if #out.rows == 0 then
-            out.facts[#out.facts + 1] = "Who it reached wasn't seen (only the shaman's own party gets Mana Tide)"
+            out.facts[#out.facts + 1] = to and next(to) and "No one who uses mana was seen under the tide"
+                or "Who it reached wasn't seen (only the shaman's own party gets Mana Tide)"
+        else
+            out.facts[#out.facts + 1] = "\"Our cups ran dry and the tide filled them. Thank you, shaman.\""
         end
         out.facts[#out.facts + 1] = "|cff9a9a9aMana restored isn't readable, so it isn't counted|r"
     elseif card.c == "totems" then

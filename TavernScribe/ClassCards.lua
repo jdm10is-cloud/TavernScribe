@@ -32,7 +32,7 @@ end
 local D = {
     -- DRUID
     { id = "k_dotouch", class = "DRUID", title = "Do Touch", label = "Thorns damage", icon = "Spell_Nature_Thorns", kind = "glory",
-      given = "thorns", unit = "Thorns damage", steps = { 2000, 6000, 12000, 20000, 30000 },   -- (0.44.16) was 100/300/750/1500/3000: 11k in a 10-man UBRS read Legendary quote = "The sign was very clear." },
+      given = "thorns", unit = "Thorns damage", steps = { 2000, 6000, 12000, 20000, 30000 }, quote = "The sign was very clear." },   -- (0.44.16) was 100/300/750/1500/3000: 11k in a 10-man UBRS read Legendary
     { id = "k_nightlights", class = "DRUID", title = "Night Lights", label = "Insect Swarm and Moonfire damage", icon = "Spell_Nature_StarFall", kind = "glory",
       dmg = { "Insect Swarm", "Moonfire" }, unit = "Insect Swarm and Moonfire damage", steps = { 500, 1000, 2500, 5000, 10000 }, quote = "Moon's out. So are the bugs." },
     { id = "k_bearclaws", class = "DRUID", title = "Bear Claws", label = "Bleed damage in Bear Form", icon = "Ability_Racial_BearForm", kind = "glory",
