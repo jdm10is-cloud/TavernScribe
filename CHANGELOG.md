@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.16
+
+- The Companionship vote's middle word "Jester" is now "Hearthmate" ("Warm company at the fire"). Old saved Jester votes read as Hearthmate. New tale lines and short form. The badluck pairing title is now "Bad Luck, Good Company".
+
 ## 0.44.12
 
 - 82 new class cards across all nine classes, in the Class category. Each has one condition. Rarity comes from the number reached, uses flat steps (no level scaling) and counts per dungeon run.

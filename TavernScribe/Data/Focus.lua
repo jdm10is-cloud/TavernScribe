@@ -13,7 +13,7 @@ local ADDON, TS = ...
 TS.SIG_QUALITY = { 1, 2, 4, 7, 12 }
 
 -- What a narrator cares about: card ids, card kinds (comedy, luck, support, glory, bond) and vote names.
-local WARM   = { kinds = { comedy = true, bond = true, luck = true }, votes = { Kindred = true, Jester = true },
+local WARM   = { kinds = { comedy = true, bond = true, luck = true }, votes = { Kindred = true, Hearthmate = true },
                  cards = { floor = true, badluck = true, natural100 = true, familiar = true, partners = true, rideordie = true, repair = true,
                  trio5 = true, trio25 = true, trio50 = true, quartet5 = true, quartet25 = true, quartet50 = true,
                  fivesome5 = true, fivesome25 = true, fivesome50 = true } }
@@ -23,7 +23,7 @@ local SOLDIER = { votes = { Bulwark = true, Tactician = true, Oathkeeper = true,
                   cards = { tank = true, kicks = true, deathless = true, controlledchaos = true, comeback = true } }
 local SPIRIT = { votes = { Pillar = true, Saint = true, Kindred = true, Mender = true },
                  cards = { healing = true, dispels = true, windfury = true, totems = true, deathless = true } }
-local GOSSIP = { kinds = { luck = true }, votes = { Trailblazer = true, Jester = true },
+local GOSSIP = { kinds = { luck = true }, votes = { Trailblazer = true, Hearthmate = true },
                  cards = { lootgoblin = true, repair = true, natural100 = true, lucky = true, newthreads = true, pharmacy = true, luckyidiot = true } }
 local COLD   = { votes = { Champion = true, Tactician = true }, cards = { damage = true, glasscannon = true, pull3 = true, pull4 = true, pull5 = true, lootgoblin = true } }
 local RECORD = { votes = { Delvemaster = true, Oathkeeper = true },
@@ -41,7 +41,7 @@ TS.NARRATOR_FAVORS = {
 -- A vote, or a card, suggests what the tale is about
 TS.VOTE_THEMES = {
     Bulwark = "endurance", Guardian = "endurance", Saint = "preservation", Mender = "preservation", Champion = "triumph",
-    Paragon = "excellence", Pillar = "sharedStrength", ["Helping Hand"] = "sharedStrength", Kindred = "fellowship", Jester = "fortune",
+    Paragon = "excellence", Pillar = "sharedStrength", ["Helping Hand"] = "sharedStrength", Kindred = "fellowship", Hearthmate = "fellowship",
     Delvemaster = "experience", Tactician = "ingenuity", Maverick = "ingenuity", Trailblazer = "momentum", Oathkeeper = "loyalty",
     Fledgling = "growth", Promising = "growth",
     -- the guild's warnings: a contrast with what the record shows, never a judgment of the tale's own
@@ -90,7 +90,7 @@ TS.TITLE_PAIRS = {
     { vote = "Reckless", card = "glasscannon", titles = { "The Price of Fury" } },
     { vote = "Slowfoot", card = "floor", titles = { "The Last to Arrive" } },
     { vote = "Fledgling", card = "natural100", titles = { "Fortune Favors the Young" } },
-    { vote = "Jester", card = "badluck", titles = { "Fortune Has a Sense of Humor" } },
+    { vote = "Hearthmate", card = "badluck", titles = { "Bad Luck, Good Company" } },
     { vote = "Paper Shield", card = "floor", titles = { "A Shield Too Thin" } },
 }
 

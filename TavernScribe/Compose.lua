@@ -80,7 +80,7 @@ function Plan:votesOf(n)
     for _, pk in ipairs(v and v.picks or {}) do
         local info = TS.VOTE_INFO[pk.v]
         if info and info.tier == "praise" then out.praise[#out.praise + 1] = pk.v end
-        -- (0.39) the middle column (Guardian, Mender, Steady, Jester...) is a favorable word too; before, the
+        -- (0.39) the middle column (Guardian, Mender, Steady, Hearthmate...) is a favorable word too; before, the
         -- composer never saw it, and most of the guild's votes went untold
         if info and info.tier == "neutral" then out.neutral = out.neutral or {}; table.insert(out.neutral, pk.v) end
         if info and info.tier == "warning" then out.warn[#out.warn + 1] = pk.v; out.warned = out.warned or {}; out.warned[pk.v] = true end

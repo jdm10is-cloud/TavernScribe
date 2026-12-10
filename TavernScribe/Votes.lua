@@ -16,7 +16,7 @@ TS.VOTE_ROWS = {
     { key = "perf",    label = "Performance",
       { "Paragon", "An example to the rest" }, { "Stalwart", "Solid, dependable" }, { "Burden", "Needed carrying" } },
     { key = "company", label = "Companionship",
-      { "Kindred", "We'd gladly adventure with them again" }, { "Jester", "Good fun to have along" }, { "Grumbler", "Complained a lot" } },
+      { "Kindred", "We'd gladly adventure with them again" }, { "Hearthmate", "Warm company at the fire" }, { "Grumbler", "Complained a lot" } },
     { key = "exp",     label = "Experience",
       { "Delvemaster", "Knew the dungeon inside out" }, { "Promising", "Shows real potential" }, { "Fledgling", "Still learning" } },
     { key = "style",   label = "Playstyle",
@@ -33,8 +33,8 @@ TS.VOTE_SERIOUS = {
 }
 -- without that agreement, a serious pick counts as this warning instead
 TS.SERIOUS_FALLBACK = { Ninja = "Oathbreaker", Deserter = "Oathbreaker", Troll = "Reckless", Venomous = "Grumbler" }
--- votes from before 0.20
-TS.VOTE_ALIAS = { Hero = "Paragon", Laggard = "Slowfoot", Wanderer = "Burden", ["Called away"] = "Called Away" }
+-- votes from before 0.20; (0.44.16) and the old Companionship middle word, now Hearthmate
+TS.VOTE_ALIAS = { Hero = "Paragon", Laggard = "Slowfoot", Wanderer = "Burden", ["Called away"] = "Called Away", Jester = "Hearthmate" }
 -- ...and the other way, for guildmates still on an older TavernScribe
 local LEGACY = { Paragon = "Hero", Stalwart = "Stalwart", Fledgling = "Fledgling", ["Called Away"] = "Called away", Slowfoot = "Laggard",
     Burden = "Wanderer", Grumbler = "Grumbler", Reckless = "Reckless", Ninja = "Ninja", Troll = "Troll", Deserter = "Deserter", Venomous = "Venomous",
