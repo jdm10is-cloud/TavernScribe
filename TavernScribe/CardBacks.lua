@@ -91,6 +91,30 @@ function TS:CardBack(card, holder)
         end
         -- (how it was measured lives in the tooltip; the back is the deed's evidence)
         if card.sh and card.by then out.facts[#out.facts + 1] = card.by end
+    elseif card.c == "k_dotouch" then
+        -- (0.44.16) who wore this druid's Thorns, and the damage each one's Thorns did (the meter lists Thorns under
+        -- its wearer; Auras.lua credits it to the druid who cast it)
+        out.rowsTitle = "Who wore the Thorns"
+        local to = m and m.stats and m.stats.givenTo and m.stats.givenTo.thorns
+        local total = tonumber(card.v) or 0
+        for _, pr in ipairs(sortedPairs(to)) do
+            local v = math.floor(pr[2])
+            local pct = total > 0 and (" · " .. math.floor(v / total * 100 + 0.5) .. "%") or ""
+            out.rows[#out.rows + 1] = { TS.first(pr[1]), v, run.members[pr[1]] and run.members[pr[1]].class, TS.ShortNumber(v) .. pct, pct:sub(4) }
+        end
+        if #out.rows == 0 then out.facts[#out.facts + 1] = "Who wore it wasn't recorded for this expedition" end
+    elseif card.c == "k_ontap" then
+        -- (0.44.16) who the Mana Tide refilled. Mana restored isn't readable on this client (no mana line in the
+        -- meter, no combat log), so the back names people and times, never an amount of mana
+        local to = m and m.stats and m.stats.k and m.stats.k.tideTo
+        out.rowsTitle = "Refilled by the tide"
+        for _, pr in ipairs(sortedPairs(to)) do
+            out.rows[#out.rows + 1] = { TS.first(pr[1]), pr[2], run.members[pr[1]] and run.members[pr[1]].class, times(pr[2]), nil }
+        end
+        if #out.rows == 0 then
+            out.facts[#out.facts + 1] = "Who it reached wasn't seen (only the shaman's own party gets Mana Tide)"
+        end
+        out.facts[#out.facts + 1] = "|cff9a9a9aMana restored isn't readable, so it isn't counted|r"
     elseif card.c == "totems" then
         out.rowsTitle = "Totems planted"
         for _, pr in ipairs(pairsOf(detail)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end

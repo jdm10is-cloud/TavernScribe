@@ -3,6 +3,10 @@
 ## 0.44.16
 
 - The Companionship vote's middle word "Jester" is now "Hearthmate" ("Warm company at the fire"). Old saved Jester votes read as Hearthmate. New tale lines and short form. The badluck pairing title is now "Bad Luck, Good Company".
+- Do Touch (Thorns damage) is retiered: 2,000 / 6,000 / 12,000 / 20,000 / 30,000 (was 100 / 300 / 750 / 1,500 / 3,000). Its back lists who wore the druid's Thorns and the damage each one's Thorns did, with its share.
+- On Tap (Mana Tide Totem) back lists who the tide refilled and how many times. Mana restored isn't readable on this client, so no mana number is shown.
+- Feign Death no longer counts as a death. A failed boss encounter counts as a wipe only when at least half the company was dead at its end or died during it. A pull and reset is an attempt, not a wipe, so Barely Made It and the comeback lines no longer fire on resets.
+- A plain "Blackrock Spire" is told as Upper, Lower or the whole Spire, from the bosses met (it was always told as Lower). Saved runs aren't changed; the wing is read from their bosses.
 
 ## 0.44.12
 

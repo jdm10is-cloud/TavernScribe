@@ -369,6 +369,26 @@ function TS:CanonicalDungeon(name)
     end
     return best or name
 end
+-- (0.44.16) Blackrock Spire is one instance on this client, so the game's name doesn't say which wing was run.
+-- The bosses met decide: Upper, Lower, or both (the whole Spire). Only a plain "Blackrock Spire" is re-read; a name
+-- that already says Lower or Upper is kept. Nothing saved is changed: this is read from the run's bosses each time.
+local SPIRE_UPPER = { "Emberseer", "Solakar", "Rend Blackhand", "Gyth", "The Beast", "Drakkisath", "Jed Runewatcher", "Goraluk" }
+local SPIRE_LOWER = { "Omokk", "Vosh'gajin", "Voone", "Smolderweb", "Urok", "Zigris", "Halycon", "Gizrul", "Wyrmthalak" }
+function TS:SpireWing(run)
+    if not run or norm(run.dungeon) ~= "blackrock spire" then return nil end
+    local up, low = false, false
+    for _, b in ipairs(run.bosses or {}) do
+        local n = b.name
+        if type(n) == "string" and not TS.secret(n) then
+            for _, k in ipairs(SPIRE_UPPER) do if n:find(k, 1, true) then up = true end end
+            for _, k in ipairs(SPIRE_LOWER) do if n:find(k, 1, true) then low = true end end
+        end
+    end
+    if up and low then return "Blackrock Spire", "Upper Blackrock Spire" end   -- the whole Spire: told to its top
+    if up then return "Upper Blackrock Spire", "Upper Blackrock Spire" end
+    if low then return "Lower Blackrock Spire", "Lower Blackrock Spire" end
+    return nil
+end
 local function profileFor(name)
     local p = TS.DUNGEONS[TS:CanonicalDungeon(name) or ""]
     if type(p) == "string" then p = TS.DUNGEONS[p] end
@@ -474,6 +494,12 @@ function Plan:gather()
     self.canon = TS:CanonicalDungeon(run.dungeon)
     self.profile = profileFor(run.dungeon)
     self.dname = (self.profile and self.profile.call) or self.canon or run.dungeon
+    -- (0.44.16) a plain "Blackrock Spire" is told as the wing its bosses show (was always "Lower")
+    local wingName, wingProfile = TS:SpireWing(run)
+    if wingName then
+        self.canon, self.profile = wingProfile, profileFor(wingProfile)
+        self.dname = wingName
+    end
     -- the final boss: the profile's, else the last one killed on a finished run
     local fin = self.profile and self.profile.final
     for _, bn in ipairs(self.killed) do

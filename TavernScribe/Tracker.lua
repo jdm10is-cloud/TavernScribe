@@ -238,7 +238,7 @@ function TS:Tick()
             local name = TS.UnitFull(unit)
             local m = name and run.members[name]
             if m then
-                local dead = UnitIsDeadOrGhost(unit)
+                local dead = TS.ReallyDead(unit)
                 if dead and not run.deadNow[name] then m.stats.deaths = m.stats.deaths + 1; if run.fight then run.fight.deaths = run.fight.deaths + 1 end; self:NoteDeath(run, name) end
                 run.deadNow[name] = dead or nil
             end
@@ -252,6 +252,37 @@ end)
 ------------------------------------------------------------------------
 -- Bosses and wipes
 ------------------------------------------------------------------------
+-- (0.44.16) dead or a ghost, and not a hunter's Feign Death (which reads as dead to UnitIsDeadOrGhost on party members)
+function TS.ReallyDead(unit)
+    if not (UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit)) then return false end
+    if UnitIsFeignDeath then
+        local ok, fd = pcall(UnitIsFeignDeath, unit)
+        if ok and fd and not TS.secret(fd) then return false end
+    end
+    return true
+end
+-- (0.44.16) a failed boss encounter is a wipe only when the company really fell: at least half of it dead (Feign
+-- Death not counted) when it ended, or killed during it. Anything else (a pull and reset, Feign Death, Vanish,
+-- running out) is an attempt: b.resets, never b.wipes or run.wipes.
+function TS:EncounterWiped(run, name)
+    local units = self:GroupUnits() or {}
+    local size, dead, seen = 0, 0, {}
+    for _, unit in ipairs(units) do
+        local who = TS.UnitFull(unit)
+        if who and run.members[who] then
+            size = size + 1
+            if TS.ReallyDead(unit) then dead = dead + 1; seen[who] = true end
+        end
+    end
+    for _, d in ipairs(run.deathLog or {}) do
+        if d.enc == name and (d.t or 0) >= (run.encStartT or 0) and not seen[d.who] and run.members[d.who] then
+            seen[d.who] = true
+            dead = dead + 1
+        end
+    end
+    if size == 0 then size = 1 end
+    return dead > 0 and dead * 2 >= size
+end
 local function bossEntry(run, name)
     for _, b in ipairs(run.bosses) do if b.name == name then return b end end
     local b = { name = name, wipes = 0 }
@@ -263,7 +294,7 @@ end
 TS:RegisterEvent("ENCOUNTER_START", function(self, id, name)
     local run = self.run
     if not run or TS.secret(name) then return end
-    run.encNow, run.encSeen = name, true
+    run.encNow, run.encSeen, run.encStartT = name, true, TS.now()
 end)
 function TS:NoteDeath(run, who)
     if not who then return end
@@ -281,9 +312,11 @@ TS:RegisterEvent("ENCOUNTER_END", function(self, id, name, difficulty, size, suc
     local b = bossEntry(run, name)
     if success == 1 or success == true then
         b.killed, b.t = true, TS.now()
-    else
+    elseif self:EncounterWiped(run, name) then
         b.wipes = b.wipes + 1
         run.wipes = run.wipes + 1
+    else
+        b.resets = (b.resets or 0) + 1
     end
 end)
 TS:RegisterEvent("BOSS_KILL", function(self, id, name)

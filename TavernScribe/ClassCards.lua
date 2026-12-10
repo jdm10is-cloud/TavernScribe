@@ -32,7 +32,7 @@ end
 local D = {
     -- DRUID
     { id = "k_dotouch", class = "DRUID", title = "Do Touch", label = "Thorns damage", icon = "Spell_Nature_Thorns", kind = "glory",
-      given = "thorns", unit = "Thorns damage", steps = { 100, 300, 750, 1500, 3000 }, quote = "The sign was very clear." },
+      given = "thorns", unit = "Thorns damage", steps = { 2000, 6000, 12000, 20000, 30000 },   -- (0.44.16) was 100/300/750/1500/3000: 11k in a 10-man UBRS read Legendary quote = "The sign was very clear." },
     { id = "k_nightlights", class = "DRUID", title = "Night Lights", label = "Insect Swarm and Moonfire damage", icon = "Spell_Nature_StarFall", kind = "glory",
       dmg = { "Insect Swarm", "Moonfire" }, unit = "Insect Swarm and Moonfire damage", steps = { 500, 1000, 2500, 5000, 10000 }, quote = "Moon's out. So are the bugs." },
     { id = "k_bearclaws", class = "DRUID", title = "Bear Claws", label = "Bleed damage in Bear Form", icon = "Ability_Racial_BearForm", kind = "glory",
@@ -461,7 +461,7 @@ local function allDead()
     for _, u in ipairs(PARTY) do
         if UnitExists and UnitExists(u) then
             any = true
-            if not (UnitIsDeadOrGhost and UnitIsDeadOrGhost(u)) then alive = true end
+            if not (TS.ReallyDead and TS.ReallyDead(u)) then alive = true end
         end
     end
     return any and not alive
@@ -509,6 +509,8 @@ function TS:ClassCardCast(unit, castGUID, spellID)
         k.casts = k.casts or {}
         for _, id in ipairs(ids) do k.casts[id] = (k.casts[id] or 0) + 1 end
     end
+    -- (0.44.16) when a Mana Tide went down, so the party members who then wear its buff are credited to this shaman
+    if name == "Mana Tide Totem" then TS.lastManaTide = { who = who, t = now() } end
     if unit ~= "player" then return end
     if castGUID and not issecret(castGUID) and pending[castGUID] then
         bump(self.me, pending[castGUID]); pending[castGUID] = nil
@@ -560,7 +562,15 @@ end
 -- Auras that start on someone: Blessing of Protection (Under Glass), Power Infusion (On Loan), Spirit Tap (After Hours)
 ------------------------------------------------------------------------
 local wearing = {} -- "Name|Aura" -> true while it's on
-local WATCH = { ["Blessing of Protection"] = true, ["Power Infusion"] = true, ["Spirit Tap"] = true }
+local WATCH = { ["Blessing of Protection"] = true, ["Power Infusion"] = true, ["Spirit Tap"] = true, ["Mana Tide"] = true, ["Mana Tide Totem"] = true }
+-- (0.44.16) who a Mana Tide buff came from: its caster when the game names one of us, else the shaman whose Mana Tide
+-- Totem went down in the last 15 s (the buff's source is usually the totem, which names no one)
+local function manaTideCaster(caster)
+    local run = TS.run
+    if caster and run.members[caster] and run.members[caster].class == "SHAMAN" then return caster end
+    local l = TS.lastManaTide
+    if l and run.members[l.who] and now() - l.t <= 15 then return l.who end
+end
 local function watchUnit(unit)
     local run = TS.run
     local wearer = unitName(unit)
@@ -582,6 +592,14 @@ local function watchUnit(unit)
             local caster = (src and not issecret(src)) and unitName(src) or nil
             if aura == "Spirit Tap" then
                 if wearer == TS.me then bump(TS.me, "spirittap") end
+            elseif aura == "Mana Tide" or aura == "Mana Tide Totem" then
+                -- who was refilled (names and how many times each); mana restored isn't readable, so never a number of mana
+                local sh = manaTideCaster(caster)
+                if sh then
+                    local k = kOf(sh)
+                    k.tideTo = k.tideTo or {}
+                    k.tideTo[wearer] = (k.tideTo[wearer] or 0) + 1
+                end
             elseif caster and run.members[caster] then
                 if aura == "Blessing of Protection" then
                     local pct = healthPct(unit)
