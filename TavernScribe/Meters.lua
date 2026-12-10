@@ -346,6 +346,12 @@ function TS:ReportMeters()
         local ok2, lines = pcall(self.AuraProbeReport, self)
         if ok2 then for _, l in ipairs(lines) do add(l) end else add("error: " .. tostring(lines)) end
     end
+    if self.Probe17Report then
+        add("")
+        add("== Probe 0.44.17: bosses, deaths/Feign Death, totems, cleanse credit, meter fields ==")
+        local okP, lines = pcall(self.Probe17Report, self)
+        if okP then for _, l in ipairs(lines) do add(l) end else add("error: " .. tostring(lines)) end
+    end
     -- Windfury, fight by fight (this run, else the last one recorded)
     local wfRun = self.run
     if not wfRun then

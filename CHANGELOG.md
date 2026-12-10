@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.17
+
+- A silent probe records what the game lets TavernScribe see, so future cards are built only on proof: boss announcements (encounter start/end, boss kills, unit deaths), deaths and Feign Death with a 4-second recheck (death, feign, fast res, or ambiguous), your totem slots in and out of combat (no durations), totem healing lines in the healing meter, who each cleanse is credited to in the dispel meter, and every field the meter's entries carry. No cards, stats or tales change. The results are at the end of /ts meters and saved for the author.
+
 ## 0.44.16
 
 - The Companionship vote's middle word "Jester" is now "Hearthmate" ("Warm company at the fire"). Old saved Jester votes read as Hearthmate. New tale lines and short form. The badluck pairing title is now "Bad Luck, Good Company".
