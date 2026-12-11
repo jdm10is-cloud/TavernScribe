@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.18
+
+- Raid tales: Barrow Deeps, Hyjal Summit and Onyxia's Lair are each told by one of four narrators from the Tavern Works story bank (12 scenes). The scene follows what the record shows (a clean clear, a kill after wipes, a wipe, a raid that stopped short) and the raid's faction: the Stormwind clerk and the Sentinel scout tell Alliance raids, the grunt and the old orc soldier tell Horde raids, the rest tell either, and an unknown faction gets only those. The same scene isn't told twice running for a raid. Lines name only what was recorded (headcount, kills, wipes, deaths, who took the most blows, healed or struck hardest, who left early, the zone you came in from, loot). History is only a narrator's memory. Other places, Another Telling and older saved tales are unchanged.
+
 ## 0.44.17
 
 - A silent probe records what the game lets TavernScribe see, so future cards are built only on proof: boss announcements (encounter start/end, boss kills, unit deaths), deaths and Feign Death with a 4-second recheck (death, feign, fast res, or ambiguous), your totem slots in and out of combat (no durations), totem healing lines in the healing meter, who each cleanse is credited to in the dispel meter, and every field the meter's entries carry. No cards, stats or tales change. The results are at the end of /ts meters and saved for the author.
