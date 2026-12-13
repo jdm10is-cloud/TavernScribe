@@ -22,8 +22,8 @@ coherent and memorable stories. Composition comes before adding more one-liners.
 - A departure is told as recorded. It is said to have ended the run only when the player says so
   ("Their leaving ended the run" in the vote window).
 - With little recorded (no meter, no stats), the tale claims nothing about deaths or deeds.
-- Original tales (the First Telling) are never rewritten. Earned cards and recorded performance are never changed:
-  interpretation changes, evidence doesn't.
+- Original tales (the First Telling) are never rewritten. Recorded numbers and earned dates are never changed:
+  interpretation (a card's rarity under today's steps) changes, evidence doesn't.
 - Credit goes to whoever caused an effect (Windfury to the shaman; inferred credit kept apart from confirmed).
 
 ## Votes (finalized in 0.27)
@@ -198,6 +198,32 @@ coherent and memorable stories. Composition comes before adding more one-liners.
   weaves a fighter through the dungeon walk (a third thread for four or more); strangers only where no recorded run
   or guild links them.
 
+### What 0.44 added: cards on proof, fixed steps (0.44.0-0.44.19)
+- **Fixed card steps (0.44.19).** No run-length scaling; gaps widen as rarity rises (white / green / blue /
+  purple / legendary). Damage 150k/400k/900k/2M/3.5M, healing 100k/300k/700k/1.5M/2.5M, damage taken
+  100k/400k/900k/1.8M/3M, Windfury 20k/75k/200k/450k/800k, interrupts 10/15/35/65/110, cleanses and purges
+  10/15/40/75/125, House Rules 2/5/10/20/35, On Tap 2/5/10/16/25, Bear Necessities 5k/15k/35k/70k/120k. Boss kills
+  don't limit rarity. This replaces the 0.44.8 Shocker scaling.
+- **Rarity follows today's steps.** A saved card is re-rated from its saved number, up or down; the number and the
+  earned date never change (the evidence stays, the judgment of it moves).
+- **Proof before cards (0.44.17).** A card is built only on what the game is shown to report (the `/ts meters`
+  probe). Class cards (0.44.12: 82, one condition each, flat steps, per run) switch to a named fallback when the
+  game hides their data, and say so on the card.
+- **Dispels.** Blessed Are the Clean replaces The Cure-All and Power Stripped Away for the same person in the same
+  run. Unsorted names on the meter are listed on the back, never added to the number. Cleansing-totem removals
+  count only for totems seen summoned by that player.
+- **Pugs.** No Fresh Meat for pugs. A returning pug earns Pull Up a Chair by earlier runs with you: 1 white,
+  2 green, 5 blue, 10 purple, 20 legendary.
+- **Card backs.** Damage-taken cards list the four heaviest blows and "Everything else" (no self-healing or falls
+  lines). On Tap names nobody as refilled (not visible). Wind at Their Backs shows Top 5 Contributors. Bear
+  Necessities sits beside its holder's damage-taken card. Company cards show first on their run's tale.
+- **Deaths and wipes (0.44.16).** Feign Death is not a death. A failed encounter is a wipe only when at least half
+  the company died; a pull and reset is an attempt.
+- **Raid tales (0.44.18).** Barrow Deeps, Hyjal Summit and Onyxia's Lair: four faction-aware narrators, 12 scenes
+  chosen by what the record shows; no repeat scene twice running.
+- **Votes and privacy.** Vote window folds (0.44.1); Jester is now Hearthmate (0.44.16). The addon talks only to
+  group and guild (0.44.14).
+
 ### Themes (each with several approaches)
 Positive: the Third Attempt, a Second Attempt, the Strength of the Company (someone left), Endurance (many falls),
 the Spiritfang's Burden (any hybrid showing both sides), Preparation, the Strength We Lend, a Victory Unfinished,
@@ -251,5 +277,5 @@ equal creative attention; a negative portrait uses the class fantasy against the
 - Cooperative addon data while away (company deeds supplied by another client during my absence).
 
 ## Scope rules
-GuildWorks is never changed. Versions are two-part (0.41). Zips are TavernScribe-<version>.zip with a
+GuildWorks, GuildWorks_Items and Mailwright are never changed. Versions are three-part since 0.43.1 (0.44.19). Zips are TavernScribe-<version>.zip with a
 TavernScribe folder inside.
