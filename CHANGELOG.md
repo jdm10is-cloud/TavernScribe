@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.44.19
+
+- Card steps are fixed, with no run-length scaling, and the gaps widen as rarity rises (white / green / blue / purple / legendary). Damage 150k/400k/900k/2M/3.5M, healing 100k/300k/700k/1.5M/2.5M, damage taken 100k/400k/900k/1.8M/3M, Windfury 20k/75k/200k/450k/800k, interrupts 10/15/35/65/110, cleanses and purges 10/15/40/75/125, House Rules 2/5/10/20/35, On Tap 2/5/10/16/25, Bear Necessities 5k/15k/35k/70k/120k. Boss kills don't limit a card's rarity.
+- Saved cards are re-rated from their saved number under today's steps, up or down. Earned dates are unchanged.
+- Bear Necessities (Frenzied Regeneration) reads the whole-session healing when the fights read miss it, and it is shown beside its holder's damage-taken card.
+- Bear Rug and the other damage-taken cards: the back lists the four heaviest blows and "Everything else". The self-healing and falls lines are gone.
+- Wind at Their Backs names up to five, under "Top 5 Contributors".
+- House Rules: the back lists each enemy buff Shield Slam took away.
+- On Tap: the back shows the casts, who cast them, the average time between casts, and "Up to 1,160 mana each, to the shaman's own party". Nobody is named as refilled, because that isn't visible.
+- Pugs no longer get Fresh Meat. A pug who comes back earns Pull Up a Chair, rated by their earlier runs with you: 1 white, 2 green, 5 blue, 10 purple, 20 legendary.
+
 ## 0.44.18
 
 - Raid tales: Barrow Deeps, Hyjal Summit and Onyxia's Lair are each told by one of four narrators from the Tavern Works story bank (12 scenes). The scene follows what the record shows (a clean clear, a kill after wipes, a wipe, a raid that stopped short) and the raid's faction: the Stormwind clerk and the Sentinel scout tell Alliance raids, the grunt and the old orc soldier tell Horde raids, the rest tell either, and an unknown faction gets only those. The same scene isn't told twice running for a raid. Lines name only what was recorded (headcount, kills, wipes, deaths, who took the most blows, healed or struck hardest, who left early, the zone you came in from, loot). History is only a narrator's memory. Other places, Another Telling and older saved tales are unchanged.

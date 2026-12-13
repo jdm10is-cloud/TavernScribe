@@ -84,11 +84,16 @@ function TS:CardBack(card, holder)
         out.rows = names
         return out
     elseif card.c == "windfury" then
-        out.rowsTitle = "Through whose blows"
-        for _, pr in ipairs(pairsOf(detail)) do out.rows[#out.rows + 1] = { pr[1], pr[2], classOf(pr[1], run) } end
-        if #out.rows == 0 and m and m.stats and m.stats.givenTo and m.stats.givenTo.wf then
-            for _, pr in ipairs(sortedPairs(m.stats.givenTo.wf)) do out.rows[#out.rows + 1] = { TS.first(pr[1]), math.floor(pr[2]), run.members[pr[1]] and run.members[pr[1]].class } end
+        -- (0.44.19) up to five, from the full saved list when there is one (older cards saved only three)
+        if m and m.stats and m.stats.givenTo and m.stats.givenTo.wf then
+            for _, pr in ipairs(sortedPairs(m.stats.givenTo.wf)) do
+                if #out.rows < 5 then out.rows[#out.rows + 1] = { TS.first(pr[1]), math.floor(pr[2]), run.members[pr[1]] and run.members[pr[1]].class } end
+            end
         end
+        if #out.rows == 0 then
+            for _, pr in ipairs(pairsOf(detail)) do if #out.rows < 5 then out.rows[#out.rows + 1] = { pr[1], pr[2], classOf(pr[1], run) } end end
+        end
+        out.rowsTitle = #out.rows >= 5 and "Top 5 Contributors" or "Top Contributors"
         -- (how it was measured lives in the tooltip; the back is the deed's evidence)
         if card.sh and card.by then out.facts[#out.facts + 1] = card.by end
     elseif card.c == "k_dotouch" then
@@ -104,26 +109,30 @@ function TS:CardBack(card, holder)
         end
         if #out.rows == 0 then out.facts[#out.facts + 1] = "Who wore it wasn't recorded for this expedition" end
     elseif card.c == "k_ontap" then
-        -- (0.44.16) who the Mana Tide refilled. Mana restored isn't readable on this client (no mana line in the
-        -- meter, no combat log), so the back names people and times, never an amount of mana
-        local to = m and m.stats and m.stats.k and m.stats.k.tideTo
-        -- only those who use mana are listed: warriors and rogues have none to refill (a member whose class
-        -- wasn't saved is kept, since it can't be ruled out)
-        local NO_MANA = { WARRIOR = true, ROGUE = true }
-        out.rowsTitle = "Refilled by the tide"
-        for _, pr in ipairs(sortedPairs(to)) do
-            local cls = run.members[pr[1]] and run.members[pr[1]].class
-            if not NO_MANA[cls] then
-                out.rows[#out.rows + 1] = { TS.first(pr[1]), pr[2], cls, times(pr[2]), nil }
-            end
+        -- (0.44.19) only what was seen: the casts, who cast them, and the gap between them. Who stood in the tide
+        -- can't be seen on this client, so nobody is named as refilled.
+        local k = m and m.stats and m.stats.k or {}
+        local n = tonumber(card.v) or (k.casts and k.casts.k_ontap) or 0
+        out.big, out.unit = tostring(n), n == 1 and "Mana Tide Totem cast" or "Mana Tide Totems cast"
+        out.rowsTitle = "Cast by"
+        if holder and holder ~= "group" then
+            out.rows[1] = { TS.first(holder), n, m and m.class, n .. (n == 1 and " cast" or " casts"), nil }
         end
-        if #out.rows == 0 then
-            out.facts[#out.facts + 1] = to and next(to) and "No one who uses mana was seen under the tide"
-                or "Who it reached wasn't seen (only the shaman's own party gets Mana Tide)"
-        else
-            out.facts[#out.facts + 1] = "\"Our cups ran dry and the tide filled them. Thank you, shaman.\""
+        local ts = k.tideT
+        if type(ts) == "table" and #ts >= 2 and (ts[#ts] or 0) > (ts[1] or 0) then
+            local gap = (ts[#ts] - ts[1]) / (#ts - 1)
+            out.facts[#out.facts + 1] = "One every " .. math.floor(gap / 60 + 0.5) .. " minutes, on average"
         end
-        out.facts[#out.facts + 1] = "|cff9a9a9aMana restored isn't readable, so it isn't counted|r"
+        out.facts[#out.facts + 1] = "Up to 1,160 mana each, to the shaman's own party"
+        out.facts[#out.facts + 1] = "|cff9a9a9aWho stood in the tide isn't visible here|r"
+    elseif card.c == "k_houserules" then
+        -- (0.44.19) each enemy buff Shield Slam took away, like the cleanse and purge cards
+        local s = m and m.stats or {}
+        local by = s.purgeBy
+        if not by and s.dispelBy and TS.DispelSplit then by = select(3, TS.DispelSplit(s.dispelBy)) end
+        out.rowsTitle = "Buffs taken away"
+        for _, pr in ipairs(sortedPairs(by)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end
+        if #out.rows == 0 then out.facts[#out.facts + 1] = "Which buffs they were wasn't recorded for this expedition" end
     elseif card.c == "totems" then
         out.rowsTitle = "Totems planted"
         for _, pr in ipairs(pairsOf(detail)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end
@@ -294,7 +303,8 @@ function TS:CardBack(card, holder)
             local list = sortedPairs(taken)
             local total = tonumber(card.v) or 0
             local shown = 0
-            for i = 1, math.min(3, #list) do
+            -- (0.44.19) four blows and "Everything else": the space the recovery and falls lines used
+            for i = 1, math.min(4, #list) do
                 local pr = list[i]
                 local pct = total > 0 and (" · " .. math.floor(pr[2] / total * 100 + 0.5) .. "%") or ""
                 out.rows[#out.rows + 1] = { pr[1], pr[2], nil, TS.ShortNumber(pr[2]) .. pct, pct:sub(4) }
@@ -305,21 +315,7 @@ function TS:CardBack(card, holder)
                 out.rows[#out.rows + 1] = { "Everything else", total - shown, nil, TS.ShortNumber(total - shown) .. pct, pct:sub(4) }
             end
         end
-        local own = {}
-        for sn, v in pairs(m and m.stats and m.stats.healBy or {}) do
-            if TS.SelfOnlyKind and TS.SelfOnlyKind(sn) then own[#own + 1] = { sn, v } end
-        end
-        table.sort(own, function(a, b) return a[2] > b[2] end)
-        for i = 1, math.min(2, #own) do
-            out.facts[#out.facts + 1] = "Their own recovery: " .. own[i][1] .. " " .. TS.ShortNumber(own[i][2])
-        end
-        if run and run.deathLog then
-            local falls = {}
-            for _, d in ipairs(run.deathLog) do
-                if d.who == holder then falls[#falls + 1] = d.kind == "boss" and ("at " .. (d.enc or "a boss")) or (d.kind == "trash" and "between bosses" or "unrecorded") end
-            end
-            out.facts[#out.facts + 1] = TS.FellLine(falls)
-        end
+        -- (0.44.19) the self-healing (Frenzied Regeneration has its own card now) and the falls are no longer here
         if not taken and #out.facts == 0 then out.facts[#out.facts + 1] = "What hit them wasn't recorded for this expedition" end
     elseif card.c == "glasscannon" then
         -- (0.44) "Two halves": the Cannon (damage, its top three abilities) beside the Glass (the falls and where each

@@ -42,7 +42,7 @@ local D = {
     { id = "k_roots", class = "DRUID", title = "Put Down Roots", label = "Entangling Roots casts", icon = "Spell_Nature_StrangleVines", kind = "support",
       cast = { "Entangling Roots" }, unit = "Entangling Roots", steps = { 1, 3, 5, 8, 12 }, quote = "They're settling in." },
     { id = "k_bearneeds", class = "DRUID", title = "Bear Necessities", label = "Frenzied Regeneration healing", icon = "Ability_BullRush", kind = "support",
-      heal = { "Frenzied Regeneration" }, unit = "Frenzied Regeneration healing", steps = { 250, 750, 1500, 3000, 6000 }, quote = "The bear will see itself now." },
+      heal = { "Frenzied Regeneration" }, unit = "Frenzied Regeneration healing", steps = { 5000, 15000, 35000, 70000, 120000 }, quote = "The bear will see itself now." },
     { id = "k_bigbites", class = "DRUID", title = "Big Bites", label = "Ferocious Bite damage, whole dungeon", icon = "Ability_Druid_FerociousBite", kind = "glory",
       dmg = { "Ferocious Bite" }, unit = "Ferocious Bite damage", steps = { 1000, 2500, 5000, 10000, 18000 }, quote = "Chewing was optional." },
     { id = "k_indoorvoice", class = "DRUID", title = "Indoor Voice", label = "Tranquility healing", icon = "Spell_Nature_Tranquility", kind = "support",
@@ -162,7 +162,7 @@ local D = {
     { id = "k_family", class = "SHAMAN", title = "Family Coverage", label = "Ancestral Fortitude uptime on the party", icon = "Spell_Nature_UndyingStrength", kind = "support",
       up = true, unit = "of combat with Ancestral Fortitude on someone", steps = { 30, 50, 65, 80, 95 }, quote = "The family plan covers this." },
     { id = "k_ontap", class = "SHAMAN", title = "On Tap", label = "Mana Tide Totem casts", icon = "Spell_Frost_SummonWaterElemental", kind = "support",
-      cast = { "Mana Tide Totem" }, unit = "Mana Tide Totems", steps = { 1, 3, 5, 8, 12 }, quote = "Refills are included." },
+      cast = { "Mana Tide Totem" }, unit = "Mana Tide Totems", steps = { 2, 5, 10, 16, 25 }, quote = "Refills are included." },
     -- WARLOCK
     { id = "k_slowburn", class = "WARLOCK", title = "Slow Burn", label = "All your DoTs on your target", icon = "Spell_Shadow_AbominationExplosion", kind = "glory",
       up = true, unit = "of combat with all your DoTs on your target", steps = { 25, 45, 65, 80, 95 }, quote = "Everything's on the stove." },
@@ -204,7 +204,7 @@ local D = {
     { id = "k_walkitoff", class = "WARRIOR", title = "Walk It Off", label = "Blood Craze healing", icon = "Spell_Shadow_SummonImp", kind = "support",
       heal = { "Blood Craze" }, unit = "Blood Craze healing", steps = { 250, 750, 1500, 3000, 6000 }, quote = "There's a rag under the bar.", goreNote = true },
     { id = "k_houserules", class = "WARRIOR", title = "House Rules", label = "Enemy buffs removed with Shield Slam", icon = "INV_Shield_05", kind = "glory",
-      fn = "shieldslam", unit = "", steps = { 1, 2, 4, 6, 10 }, quote = "We don't allow that indoors." },
+      fn = "shieldslam", unit = "", steps = { 2, 5, 10, 20, 35 }, quote = "We don't allow that indoors." },
 }
 TS.CLASS_CARDS = D
 local BY_ID = {}
@@ -214,6 +214,7 @@ for _, d in ipairs(D) do
         quote = d.quote, quotes = d.quotes, classCard = true, forClass = d.class, forClasses = d.classes }
 end
 TS.CLASS_CARD_DEFS = BY_ID
+function TS.ClassCardDef(id) return BY_ID[id] end
 local function classOK(d, class)
     if d.classes then return d.classes[class] == true end
     return d.class == class
@@ -510,7 +511,13 @@ function TS:ClassCardCast(unit, castGUID, spellID)
         for _, id in ipairs(ids) do k.casts[id] = (k.casts[id] or 0) + 1 end
     end
     -- (0.44.16) when a Mana Tide went down, so the party members who then wear its buff are credited to this shaman
-    if name == "Mana Tide Totem" then TS.lastManaTide = { who = who, t = now() } end
+    if name == "Mana Tide Totem" then
+        TS.lastManaTide = { who = who, t = now() }
+        -- (0.44.19) when each tide went down (clock time, so it survives a reload), for the card's back
+        local k = kOf(who)
+        k.tideT = k.tideT or {}
+        if #k.tideT < 200 then k.tideT[#k.tideT + 1] = time and time() or 0 end
+    end
     if unit ~= "player" then return end
     if castGUID and not issecret(castGUID) and pending[castGUID] then
         bump(self.me, pending[castGUID]); pending[castGUID] = nil
@@ -727,7 +734,15 @@ function TS:ClassCardAwards(run, add, meter)
             if classOK(d, class) then
                 local v, steps, label, extra, quoteTxt = nil, d.steps, d.unit, nil, nil
                 if d.dmg then if dmg then v = sumOf(dmg, d.dmg) end
-                elseif d.heal then if heal then v = sumOf(heal, d.heal) end
+                elseif d.heal then
+                    if heal then v = sumOf(heal, d.heal) end
+                    -- (0.44.19) the fights read can miss a self-heal the whole-session count has (Frenzied
+                    -- Regeneration read 0 here while the session had 53.3k): take the larger
+                    local whole = meter and (st.healSpells or st.healBy)
+                    if type(whole) == "table" then
+                        local w = sumOf(whole, d.heal)
+                        if w > (v or 0) then v = w end
+                    end
                 elseif d.both then if dmg then v = sumOf(dmg, d.both) + sumOf(heal, d.both) end
                 elseif d.given then if meter then v = st.given and st.given[d.given] or 0 end
                 elseif d.cast then v = k.casts and k.casts[d.id] or 0

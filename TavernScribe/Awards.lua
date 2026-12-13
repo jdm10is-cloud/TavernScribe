@@ -7,6 +7,7 @@ local ADDON, TS = ...
 local HEALERS = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
 local CHAIN = { { 75, "chain5" }, { 50, "chain4" }, { 35, "chain3" }, { 20, "chain2" }, { 10, "chain1" } }
 local PULL = { { 20, "pull5" }, { 16, "pull4" }, { 12, "pull3" }, { 8, "pull2" }, { 5, "pull1" } }
+TS.CHAIR_STEPS = { { 20, 5 }, { 10, 4 }, { 5, 3 }, { 2, 2 }, { 1, 1 } }
 local STREAK = { { 30, "streak7" }, { 20, "streak6" }, { 15, "streak5" }, { 10, "streak4" }, { 8, "streak3" }, { 5, "streak2" }, { 3, "streak1" } }
 
 local function fmt(n)
@@ -134,14 +135,17 @@ TS.BANE_STEPS = { 8, 15, 30, 50, 80 }
 -- 0.42 steps, for the record: damage 150k/450k/850k/1.5M/2.4M, healing 80k/280k/550k/1M/1.6M, tank
 -- 100k/350k/650k/1.2M/1.9M, windfury 5k/40k/90k/180k/300k, kicks 5/18/35/60/100, dispels and purge 8/25/50/85/130,
 -- totems 100/200/300/425/600, pharmacy 3/8/15/25/40.
+-- (0.44.19) fixed steps (user, Dec 11): no run-length scaling, wider gaps as the rarity rises. 0.44.18 steps, for the
+-- record: damage 150k/400k/700k/1M/1.5M, healing 100k/250k/450k/700k/1M, tank 100k/300k/600k/1M/1.5M, windfury
+-- 20k/50k/100k/150k/250k, kicks 10/20/35/55/80 (raised by run length), dispels and purge 10/25/50/75/100.
 TS.TEST_THRESHOLDS = {
-    damage   = { 150000, 400000, 700000, 1000000, 1500000, scale = true },
-    healing  = { 100000, 250000, 450000, 700000, 1000000, scale = true },
-    tank     = { 100000, 300000, 600000, 1000000, 1500000, scale = true },   -- provisional (not yet decided by the user)
-    windfury = { 20000, 50000, 100000, 150000, 250000, scale = true },
-    kicks    = { 10, 20, 35, 55, 80 },       -- (0.44.8) was 10/20/30/40/60; steps 2-5 also grow with the run's length (TS.LengthSteps)
-    dispels  = { 10, 25, 50, 75, 100 },
-    purge    = { 10, 25, 50, 75, 100 },
+    damage   = { 150000, 400000, 900000, 2000000, 3500000, scale = true },
+    healing  = { 100000, 300000, 700000, 1500000, 2500000, scale = true },
+    tank     = { 100000, 400000, 900000, 1800000, 3000000, scale = true },
+    windfury = { 20000, 75000, 200000, 450000, 800000, scale = true },
+    kicks    = { 10, 15, 35, 65, 110 },
+    dispels  = { 10, 15, 40, 75, 125 },
+    purge    = { 10, 15, 40, 75, 125 },
     totems   = { 25, 75, 125, 200, 300 },    -- counted per run, not per minute
     pharmacy = { 3, 5, 10, 20, 30 },         -- potions, healthstones, bandages used in combat (not food or drink)
 }
@@ -191,7 +195,8 @@ end
 -- hour and grow with its length (minutes / 60, at most 3x), rounded up. The first step (earning the card at all) never
 -- moves. The card still shows the true count; only the bar for each rarity rises. Applied when the card is awarded and
 -- saved with it (c.tv), so cards already awarded keep their rarity.
-TS.LENGTH_SCALED = { kicks = true }
+-- (0.44.19) retired: every ladder is fixed. Kept (empty) so older saved steps still read.
+TS.LENGTH_SCALED = {}
 function TS.RunMinutes(run)
     if not run or not run.start then return 0 end
     return math.max(0, ((run.stop or TS.now()) - run.start) / 60)
@@ -256,25 +261,41 @@ end
 -- (0.44.10) the rarity a card is SHOWN at. Saved awards are never rewritten; a card whose family's ladder was made
 -- harder (The Shocker, 0.44.8) is read against the current steps for its run's length, so an old award can show lower
 -- than it was saved (never higher). Unknown run length: the base steps. Unknown class (a Mage's steps differ): as saved.
+-- (0.44.19) every measured card (the performance ladders and the class cards with steps) is re-rated from its saved
+-- number against today's fixed steps, up or down; the saved award and its date are never rewritten. A number now
+-- under the first step shows Common. Unknown number: as saved. Interrupts with an unknown class (a Mage's steps
+-- differ): as saved.
 function TS:ShownQ(c, holder)
     if not c then return 1 end
     local def = TS.CARDS[c.c]
     local q = c.q or (def and def.quality) or 1
-    if not TS.LENGTH_SCALED[c.c] or c.fixedQ or c.uv or c.sh then return q end
-    holder = holder ~= "group" and (holder or c.who) or nil
-    if not holder then return q end
-    local v = TS.StatNumber(c)
+    if c.uv or c.sh then return q end
+    local v = tonumber(c.v) or TS.StatNumber(c)
     if not v then return q end
+    -- a class card: its own flat steps (the fallback ladder when that is what it was judged on)
+    local cd = TS.ClassCardDef and TS.ClassCardDef(c.c)
+    if cd then
+        if cd.fixed or not cd.steps then return q end
+        local steps = cd.steps
+        if cd.castSteps and c.tv and c.tv:find(table.concat(cd.castSteps, "/") .. " ", 1, true) == 1 then steps = cd.castSteps end
+        local now = 0
+        for i = 1, 5 do if steps[i] and v >= steps[i] then now = i end end
+        return math.max(1, now)
+    end
+    if not TS.TEST_THRESHOLDS[c.c] or self.db.settings.testThresholds == false then return q end
+    holder = holder ~= "group" and (holder or c.who) or nil
     local run = c.r and self.db and self.db.runs and self.db.runs[c.r]
-    local m = run and run.members and run.members[holder]
-    local p = self.db and self.db.players and self.db.players[holder]
-    local class = (m and m.class) or (p and p.class)
-    if not class then return q end
-    local steps = TS.LengthSteps(c.c, self:Thresholds(c.c, class), run and TS.RunMinutes(run) or 0)
+    local class
+    if holder then
+        local m = run and run.members and run.members[holder]
+        local p = self.db and self.db.players and self.db.players[holder]
+        class = (m and m.class) or (p and p.class)
+    end
+    if c.c == "kicks" and not class then return q end
+    local steps = self:Thresholds(c.c, class)
     if not steps then return q end
-    local now = TS.RarityOn(c.c, v, steps, self:CardLevel(c, holder) or 60)
-    if now >= 1 and now < q then return now end
-    return q
+    local now = TS.RarityOn(c.c, v, steps, (holder and self:CardLevel(c, holder)) or 60)
+    return math.max(1, now)
 end
 -- a "New Tier" badge only holds while the card still shows the rarity it was celebrated at
 function TS:ShownMark(c, holder, mk)
@@ -523,7 +544,7 @@ function TS:ComputeAwardsInScope(run)
                 for w, n in pairs(m.stats.givenTo and m.stats.givenTo.wf or {}) do to[#to + 1] = { w, n } end
                 table.sort(to, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
                 local parts = {}
-                for i = 1, math.min(3, #to) do parts[i] = TS.first(to[i][1]) .. " " .. fmt(to[i][2]) end
+                for i = 1, math.min(5, #to) do parts[i] = TS.first(to[i][1]) .. " " .. fmt(to[i][2]) end
                 local c = add("windfury", name, fmt(g) .. " Windfury damage: " .. table.concat(parts, ", "))
                 if c then c.v = g; c.how = m.stats.givenHow and m.stats.givenHow.wf end
             end
@@ -553,7 +574,7 @@ function TS:ComputeAwardsInScope(run)
         if #providers == 0 and #shamans == 1 then providers = shamans end
         table.sort(wfParts, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
         local parts = {}
-        for i = 1, math.min(3, #wfParts) do parts[i] = TS.first(wfParts[i][1]) .. " " .. fmt(wfParts[i][2]) end
+        for i = 1, math.min(5, #wfParts) do parts[i] = TS.first(wfParts[i][1]) .. " " .. fmt(wfParts[i][2]) end
         local st = fmt(wfTotal) .. " Windfury damage: " .. table.concat(parts, ", ")
         if #providers == 1 then
             local c1 = add("windfury", providers[1], st)
@@ -599,8 +620,21 @@ function TS:ComputeAwardsInScope(run)
         local c = add("newthreads", dresser, pieces .. (pieces == 1 and " new piece" or " new pieces"))
         if c then c.v = pieces end
     end
-    for name in pairs(run.members) do
-        if self:FirstTimeHere(run, name) then add("freshmeat", name, "first recorded visit") end
+    -- (0.44.19) pugs (outside the run's guild) never get Fresh Meat. A pug who comes back earns Pull Up a Chair,
+    -- its rarity by the runs they shared with us before this one: 1 Common, 2 Uncommon, 5 Rare, 10 Epic, 20 Legendary
+    for name, m in pairs(run.members) do
+        local pug = run.guildName and name ~= self.me and m.guild ~= run.guildName
+        if pug then
+            local before = 0
+            for id, r in pairs(self.db.runs) do if id ~= run.id and r.members and r.members[name] then before = before + 1 end end
+            local q = tier(TS.CHAIR_STEPS, before)
+            if q then
+                local c = add("pullchair", name, before .. (before == 1 and " earlier run with the company" or " earlier runs with the company"))
+                if c then c.v, c.q, c.fixedQ = before, q, true end
+            end
+        elseif self:FirstTimeHere(run, name) then
+            add("freshmeat", name, "first recorded visit")
+        end
     end
 
     -- the whole company
@@ -764,6 +798,13 @@ function TS:ComputeAwardsInScope(run)
             local limit = (c.who == "group") and 1 or 2
             if not c.rest and (n < limit or (n == limit and c.q >= (c.who == "group" and 4 or 3))) then take(c) end
         end
+    end
+    -- (0.44.19) Bear Necessities (Frenzied Regeneration) is shown beside its holder's damage-taken card, never
+    -- crowded out by it: Bear Rug's back no longer carries the self-healing
+    local tanked = {}
+    for _, c in ipairs(picked) do if c.c == "tank" then tanked[c.who] = true end end
+    for _, c in ipairs(unique) do
+        if not chosen[c] and c.c == "k_bearneeds" and tanked[c.who] then take(c) end
     end
     for _, c in ipairs(unique) do
         if not chosen[c] then c.rec = true; run.recorded[#run.recorded + 1] = c end

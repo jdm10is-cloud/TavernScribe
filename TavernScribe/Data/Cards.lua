@@ -108,6 +108,9 @@ TS.CARDS = {
         quote = "Looking sharp." },
     freshmeat = { title = "Fresh Meat", label = "First recorded visit to this dungeon", quality = 1, icon = I .. "INV_Misc_Food_14", kind = "comedy",
         quote = "Welcome. Don't touch anything." },
+    -- (0.44.19) a pug who came back; rarity by earlier runs with us (1 / 2 / 5 / 10 / 20), set when awarded
+    pullchair = { title = "Pull Up a Chair", label = "A pug who came back to run with the company again", quality = 1, icon = I .. "INV_Drink_05", kind = "support",
+        quote = "By now, someone saves you a seat." },
 
     ------------------------------------------------------------------
     -- Whole-run cards
@@ -303,7 +306,7 @@ end
 local CAT = {
     Class = { windfury = 1, totems = 1 },
     Combat = { damage = 1, healing = 1, tank = 1, kicks = 1, dispels = 1, purge = 1, dispelboth = 1, pharmacy = 1, glasscannon = 1, controlledchaos = 1, comeback = 1 },
-    Company = { deathless = 1, barely = 1, captain = 1, controlledchaos = 1, comeback = 1, familiar = 1, partners = 1, rideordie = 1 },
+    Company = { deathless = 1, barely = 1, captain = 1, controlledchaos = 1, comeback = 1, familiar = 1, partners = 1, rideordie = 1, pullchair = 1 },
     Curiosities = { floor = 1, gravity = 1, collateral = 1, badluck = 1, repair = 1, lootgoblin = 1, lucky = 1, natural100 = 1,
         newthreads = 1, freshmeat = 1, lava = 1, probation = 1, glasscannon = 1, luckyidiot = 1, barely = 1 },
 }
