@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.44.21
+
+- Class cards now have a back. Second Helping, Walk It Off, Bear Necessities and every other class card were blank on the back (title, number and "click to turn back" only). Spell cards now list the holder's spells with the card's own spell in gold, its share of their total healing or damage and where it ranked, and the most it did in one fight (with how many fights it showed up in). Uptime cards show minutes up out of minutes in combat. Count cards show the run's length and about how often it happened. On Loan lists who received it. Notes like "With Gore Drinker" move to a grey line on the back. Only numbers the run saved are shown; an older card without them says so in one short line.
+- Bear Necessities has new flavor: "It ate its own temper and felt better." Walk It Off keeps its title and "There's a rag under the bar."
+- Card steps unchanged.
+
 ## 0.44.20
 
 - Two-tank runs: the second tank's vote screen now leads with Tank. A known Protection spec counts as a tank when they took at least 40% of the main tank's damage taken. With no spec known, a warrior, druid, paladin or shaman counts as an off-tank when they took at least half the main tank's damage taken and took at least three quarters as much as they dealt, so a fury warrior or a melee who ate a cleave stays Damage. Healers are found as before. Only one tank card is still awarded, to whoever took the most.

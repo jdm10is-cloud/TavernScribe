@@ -3,22 +3,24 @@
 Read this first in every new thread. Keep it short: overwrite it with each release (history lives in CHANGELOG.md,
 lasting rules in TavernScribe/DESIGN.md).
 
-## Current state (2026-12-13)
-- **Release:** 0.44.20, on GitHub `main` with tag `v0.44.20` pushed.
+## Current state (2026-12-14)
+- **Release:** 0.44.21, committed and tagged `v0.44.21` locally. NOT on GitHub yet: this machine has no GitHub
+  sign-in, so 0.44.20 and 0.44.21 both still need `git push origin main`, `git push origin v0.44.20 v0.44.21`.
 - **Release steps:** commit, tag `v<version>`, push the tag (GitHub Desktop only pushes tags made in Desktop; a
-  command-line tag needs `git push origin v<version>`). Zip: TavernScribe-<version>.zip with a TavernScribe folder.
-- **Tests:** full suite matches 0.44.19 (no new failures); test_ts62 (two tanks, duos, 160-tale stress) all pass.
-  The test login sets duos off unless TS_DUOS is set, so older tests keep the usual tellers.
-- **Never touched:** GuildWorks, GuildWorks_Items, Mailwright. Card steps unchanged (user still deciding).
+  command-line tag needs `git push origin v<version>`). Zip: `python tools/package.py` -> dist/.
+- **Tests:** test_ts63 (class-card backs, all 164 backs non-blank with and without a saved run) passes; full suite
+  as 0.44.20. Run with `uv run -p 3.12 --with lupa` (no prebuilt lupa for 3.15 on Windows).
+- **Never touched:** GuildWorks, GuildWorks_Items, Mailwright. Card steps unchanged (user still deciding; MausBot
+  has proposed Second Helping raid steps 50K/95K/180K/265K/345K, not built).
 
 ## Waiting on an in-game check (no game client here)
-- Two-tank run: the off-tank (like Been Outside, Protection Paladin) leads with Tank on the vote screen, same as the
-  main tank. A fury warrior or a melee who took a cleave still leads with Damage.
-- `/ts duos always`, then a dungeon tale: Durgan and Bolli (Alliance) or Harlan and Odile (Horde), gold speaker
-  names, grey stage directions, the partner speaks 1-3 times. `/ts diag` shows the rows used and the lead's share.
-  `/ts duos some` returns to about 1 in 3.
+- Flip Second Helping, Walk It Off and Bear Necessities: spells listed with the card's own in gold, its % of their
+  healing and rank, "Most in one fight", grey note line (Walk It Off's Gore Drinker). Flip any count card
+  (e.g. Library Voice) and an uptime card (Peel Here): run length / how often, minutes up of minutes in combat.
+- Old class cards from before 0.44.21 runs: a short honest line, never blank.
+- From 0.44.20: off-tank leads with Tank on the vote screen; `/ts duos always` duo tales look right.
 - Still open from 0.44.19: re-rated saved cards, Bear Necessities placement, Pull Up a Chair, On Tap and House Rules
   backs, `/ts meters` probe results.
 
 ## Next
-- Nothing in progress. Pick from the Backlog in DESIGN.md, or the next in-game report.
+- Card steps once the user picks (dungeon vs raid, Second Helping, purges/consumables audit).

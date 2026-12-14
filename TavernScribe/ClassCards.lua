@@ -42,7 +42,7 @@ local D = {
     { id = "k_roots", class = "DRUID", title = "Put Down Roots", label = "Entangling Roots casts", icon = "Spell_Nature_StrangleVines", kind = "support",
       cast = { "Entangling Roots" }, unit = "Entangling Roots", steps = { 1, 3, 5, 8, 12 }, quote = "They're settling in." },
     { id = "k_bearneeds", class = "DRUID", title = "Bear Necessities", label = "Frenzied Regeneration healing", icon = "Ability_BullRush", kind = "support",
-      heal = { "Frenzied Regeneration" }, unit = "Frenzied Regeneration healing", steps = { 5000, 15000, 35000, 70000, 120000 }, quote = "The bear will see itself now." },
+      heal = { "Frenzied Regeneration" }, unit = "Frenzied Regeneration healing", steps = { 5000, 15000, 35000, 70000, 120000 }, quote = "It ate its own temper and felt better." },
     { id = "k_bigbites", class = "DRUID", title = "Big Bites", label = "Ferocious Bite damage, whole dungeon", icon = "Ability_Druid_FerociousBite", kind = "glory",
       dmg = { "Ferocious Bite" }, unit = "Ferocious Bite damage", steps = { 1000, 2500, 5000, 10000, 18000 }, quote = "Chewing was optional." },
     { id = "k_indoorvoice", class = "DRUID", title = "Indoor Voice", label = "Tranquility healing", icon = "Spell_Nature_Tranquility", kind = "support",
@@ -238,6 +238,7 @@ local function anyName(name, list)
     for _, w in ipairs(list or {}) do if nameIs(name, w) then return true end end
     return false
 end
+TS.ClassSpellMatch = anyName   -- (0.44.21) the card backs match spells the same way
 TS.ClassCardNameIs = nameIs
 
 -- which cast-counted cards a spell name feeds

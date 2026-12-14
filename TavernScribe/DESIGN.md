@@ -217,6 +217,7 @@ coherent and memorable stories. Composition comes before adding more one-liners.
   count only for totems seen summoned by that player.
 - **Pugs.** No Fresh Meat for pugs. A returning pug earns Pull Up a Chair by earlier runs with you: 1 white,
   2 green, 5 blue, 10 purple, 20 legendary.
+- **Class card backs (0.44.21).** Every class card has a back. Spell cards list the holder's spells with the card's own in gold, its share of their total and its rank, and the biggest single fight; uptime cards show minutes up of minutes in combat; count cards show the run length and how often; On Loan lists who got it. Only what the run saved; an old card without it says so in one short line.
 - **Card backs.** Damage-taken cards list the four heaviest blows and "Everything else" (no self-healing or falls
   lines). On Tap names nobody as refilled (not visible). Wind at Their Backs shows Top 5 Contributors. Bear
   Necessities sits beside its holder's damage-taken card. Company cards show first on their run's tale.

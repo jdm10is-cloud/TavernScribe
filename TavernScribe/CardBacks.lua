@@ -133,6 +133,89 @@ function TS:CardBack(card, holder)
         out.rowsTitle = "Buffs taken away"
         for _, pr in ipairs(sortedPairs(by)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end
         if #out.rows == 0 then out.facts[#out.facts + 1] = "Which buffs they were wasn't recorded for this expedition" end
+    elseif def and def.classCard and TS.ClassCardDef and TS.ClassCardDef(card.c) then
+        -- (0.44.21) every other class card: the evidence behind the number, from what the run saved. A spell card shows
+        -- the holder's spells with this card's own in gold, its share of their total, and its biggest single fight;
+        -- a cast, uptime or count card shows how often, over how long. Nothing the run didn't keep.
+        local d = TS.ClassCardDef(card.c)
+        local s = m and m.stats or {}
+        local k = s.k or {}
+        local match = TS.ClassSpellMatch
+        local mins = run and math.floor(((run.stop or 0) - (run.start or 0)) / 60 + 0.5) or 0
+        local both = d.both or (d.fn == "shock" and { "Holy Shock" })
+        local list = d.heal or d.dmg or both or d.pull
+        local heal = d.heal ~= nil
+        if list and match then
+            local whole = s[heal and "healSpells" or "dmgSpells"] or s[heal and "healBy" or "dmgBy"]
+            -- the meter's fights: the biggest single fight, and how many fights it showed up in
+            local best, used, fights = 0, 0, 0
+            for _, f in pairs(run and run.meter or {}) do
+                local fm = f.members and holder and f.members[holder]
+                if fm then
+                    fights = fights + 1
+                    local x = 0
+                    for _, by in ipairs(both and { fm.dmgBy, fm.healBy } or { heal and fm.healBy or fm.dmgBy }) do
+                        for sn, v in pairs(by or {}) do if type(v) == "number" and match(sn, list) then x = x + v end end
+                    end
+                    if x > 0 then used = used + 1; if x > best then best = x end end
+                end
+            end
+            local mine = 0
+            if type(whole) == "table" then
+                local all = sortedPairs(whole)
+                local total = tonumber(s[heal and "heal" or "dmg"]) or 0
+                local sum = 0
+                for _, pr in ipairs(all) do sum = sum + pr[2] end
+                if total < sum then total = sum end
+                local function pct(v) return total > 0 and (" · " .. math.floor(v / total * 100 + 0.5) .. "%") or "" end
+                local rank
+                for i, pr in ipairs(all) do if match(pr[1], list) then mine = mine + pr[2]; rank = rank or i end end
+                -- their top spells, and this card's spells always among the rows (in gold)
+                local rows, shown = {}, 0
+                for i, pr in ipairs(all) do
+                    local ours = match(pr[1], list)
+                    if (#rows < 4 and (ours or #rows < 3 or i <= 4)) or (ours and #rows < 5) then
+                        local nm = ours and ("|cffffd200" .. pr[1] .. "|r") or pr[1]
+                        rows[#rows + 1] = { nm, pr[2], nil, TS.ShortNumber(pr[2]) .. pct(pr[2]), pct(pr[2]):sub(4) }
+                        shown = shown + pr[2]
+                    end
+                end
+                if total - shown > 0 and #rows > 0 then rows[#rows + 1] = { "Other abilities", total - shown, nil, TS.ShortNumber(total - shown) .. pct(total - shown), pct(total - shown):sub(4) } end
+                if mine > 0 then
+                    out.rowsTitle = (both and "Their damage by ability") or (heal and "Their healing by spell" or "Their damage by ability")
+                    out.rows = rows
+                    if total > 0 and not both then
+                        out.facts[#out.facts + 1] = (mine >= total and "All of their " or (math.floor(mine / total * 100 + 0.5) .. "% of all their ")) .. (heal and "healing" or "damage")
+                            .. (rank and #all > 1 and (rank == 1 and ", more than any other spell" or (", their No. " .. rank .. " " .. (heal and "healing spell" or "ability"))) or "")
+                    end
+                end
+            end
+            if best > 0 then out.facts[#out.facts + 1] = "Most in one fight: " .. TS.ShortNumber(best) .. (fights > 0 and (" · used in " .. used .. " of " .. fights .. " fights") or "") end
+            if mine == 0 and best == 0 then out.facts[#out.facts + 1] = "The spell breakdown wasn't recorded for this expedition" end
+        elseif d.up then
+            local r = k.up and k.up[d.id]
+            if r and (r.t or 0) > 0 then
+                out.facts[#out.facts + 1] = "Up for " .. math.floor(r.c / 60 + 0.5) .. " of " .. math.floor(r.t / 60 + 0.5) .. " minutes in combat"
+            else out.facts[#out.facts + 1] = "The minutes behind it weren't recorded for this expedition" end
+        elseif d.id == "k_onloan" and k.onloanTo then
+            out.rowsTitle = "Lent to"
+            for _, pr in ipairs(sortedPairs(k.onloanTo)) do out.rows[#out.rows + 1] = { TS.first(pr[1]), pr[2], run.members[pr[1]] and run.members[pr[1]].class } end
+        end
+        -- how often, over how long: counts of every kind
+        local n = tonumber(card.v)
+        if (d.cast or d.stat or d.castSteps) and n and n > 0 and mins > 0 then
+            local per = mins / n
+            out.facts[#out.facts + 1] = mins .. " minutes" .. (run.dungeon and (" in " .. run.dungeon) or "") .. (n >= 2 and per >= 1 and (" · about one every " .. math.floor(per + 0.5) .. " minutes") or "")
+        end
+        -- what the card's own line added after its unit (Gore Drinker, the damage and healing split, the fallback count)
+        local u, extra = (out.unit or ""):match("^(.-) · (.+)$")
+        if u then out.unit = u; out.facts[#out.facts + 1] = "|cff9a9a9a" .. extra .. "|r" end
+        if detail and detail ~= "" then out.facts[#out.facts + 1] = "|cff9a9a9a" .. detail .. "|r" end
+        if not run then out.facts[#out.facts + 1] = "The details weren't kept for this expedition" end
+        if run and #out.rows == 0 and #out.facts == 0 then
+            out.facts[#out.facts + 1] = (mins > 0 and (mins .. " minutes") or "") .. (run.dungeon and ((mins > 0 and " in " or "") .. run.dungeon) or "")
+                .. ((run.kills or 0) > 0 and (" · " .. run.kills .. (run.kills == 1 and " boss" or " bosses")) or "")
+        end
     elseif card.c == "totems" then
         out.rowsTitle = "Totems planted"
         for _, pr in ipairs(pairsOf(detail)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end
