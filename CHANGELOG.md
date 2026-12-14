@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.44.20
+
+- Two-tank runs: the second tank's vote screen now leads with Tank. A known Protection spec counts as a tank when they took at least 40% of the main tank's damage taken. With no spec known, a warrior, druid, paladin or shaman counts as an off-tank when they took at least half the main tank's damage taken and took at least three quarters as much as they dealt, so a fury warrior or a melee who ate a cleave stays Damage. Healers are found as before. Only one tank card is still awarded, to whoever took the most.
+- Storyteller duos: some dungeon tales (about 1 in 3) are now told by two voices. Durgan and Bolli tell Alliance runs; Harlan and Odile tell Horde runs. The lead tells the tale and the partner answers one to three times, never more, and the lead keeps at least 75% of the words. Lines are used only when the record supports them (wipes, kills, top damage, healing, damage taken, interrupts, cleanses, guild runs, race); lines still waiting on data are left out. Raids keep their own narrators. `/ts duos always`, `/ts duos some` (default) or `/ts duos off`.
+
 ## 0.44.19
 
 - Card steps are fixed, with no run-length scaling, and the gaps widen as rarity rises (white / green / blue / purple / legendary). Damage 150k/400k/900k/2M/3.5M, healing 100k/300k/700k/1.5M/2.5M, damage taken 100k/400k/900k/1.8M/3M, Windfury 20k/75k/200k/450k/800k, interrupts 10/15/35/65/110, cleanses and purges 10/15/40/75/125, House Rules 2/5/10/20/35, On Tap 2/5/10/16/25, Bear Necessities 5k/15k/35k/70k/120k. Boss kills don't limit a card's rarity.

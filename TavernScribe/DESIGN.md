@@ -35,6 +35,9 @@ coherent and memorable stories. Composition comes before adding more one-liners.
   35%; with the player's confirmation that the departure ended the run 50%. Most tellings belong to someone else.
 - Historical verdicts are never erased. Renewed trust needs at least two favorable runs since the last serious
   verdict; after one, the tale calls it a first step.
+- Role rows (0.44.20): a run can have two tanks. Tank = most damage taken on a tank class; or a known Protection
+  spec with 40%+ of the top damage taken; or, spec unknown, a tank class with 50%+ of the top damage taken and
+  damage taken at least 75% of damage dealt. One tank card is still awarded, to the top.
 
 ## How a tale is made (the composer, 0.36; every telling since 0.37)
 1. **Recorded evidence**: stats, cards, characters, votes, encounters, history.
@@ -255,6 +258,14 @@ Narrators differ in rhythm, humor, interests, values, moral judgment and what th
 - **Neeru Fireblade**: cynical and cutting, sincere on the surface; contradictions and weakness.
 Other narrators borrow the nearest temperament (tavern, veteran, cynic, mystic, gossip) with their own verdicts,
 titles and sign-offs. Narrators speak only where their quest ties to the dungeon are verified.
+
+### Storyteller duos (0.44.20)
+- Durgan and Bolli (Alliance, drunk dwarves) and Harlan and Odile (Horde, bickering Forsaken) tell some dungeon
+  tales, never raids. Lines come word for word from the approved duo file (Data/DuoLines.lua, generated).
+- The lead tells it; the partner replies 1-3 times: the ending always gets a reply, a setback or kill may get a
+  second, a third only from a beat's own reply. Replies are dropped if the lead's share of words falls under 75%.
+- Every line is gated on recorded facts; rows still waiting on data are not shipped. Shared tales decide by run
+  hash only, so every reader sees the same telling.
 
 ### Character identity
 Class, specialization, hybrid identity (only when the run shows both sides), race (cultural flavor from verified

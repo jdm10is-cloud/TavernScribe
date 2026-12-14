@@ -204,8 +204,17 @@ function TS:VoteRole(run, name)
     if not m then return nil end
     local st = m.stats or {}
     local dmg, heal, taken = st.dmg or 0, (TS.HealForOthers and TS.HealForOthers(m)) or st.heal or 0, st.taken or 0
-    local topTaken = true
-    for n, o in pairs(run.members) do if n ~= name and ((o.stats or {}).taken or 0) > taken then topTaken = false end end
+    local topTaken, most = true, taken
+    for n, o in pairs(run.members) do
+        local t = (o.stats or {}).taken or 0
+        if n ~= name and t > taken then topTaken = false end
+        if t > most then most = t end
+    end
+    local tankClass = m.class == "WARRIOR" or m.class == "DRUID" or m.class == "PALADIN" or m.class == "SHAMAN"
+    -- (0.44.20) a known Protection spec who really stood in front (at least 40% of what the main tank took) is a
+    -- tank, second tank of a two-tank run included; checked before healing, since a prot paladin's own heals
+    -- shouldn't make them the healer
+    if m.spec == "Protection" and taken > 0 and taken >= most * 0.4 then return "tank" end
     -- healing counts only for a class that can heal others (a warlock's drains and a hunter's pet heals are
     -- their own business), and only as a real share of the company's healing
     local canHeal = m.class == "PRIEST" or m.class == "PALADIN" or m.class == "SHAMAN" or m.class == "DRUID"
@@ -214,7 +223,10 @@ function TS:VoteRole(run, name)
     if canHeal and heal > 0 and heal > dmg * 0.8 and heal >= partyHeal * 0.25 then return "healer" end
     -- tanking: took the most of anyone, as a class that can tank (shamans too); a hunter's or warlock's pet
     -- taking hits doesn't make its owner the tank
-    if topTaken and taken > 0 and (m.class == "WARRIOR" or m.class == "DRUID" or m.class == "PALADIN" or m.class == "SHAMAN" or m.spec == "Protection") then return "tank" end
+    if topTaken and taken > 0 and tankClass then return "tank" end
+    -- (0.44.20) an off-tank with no spec known: took at least half of what the main tank took, and more than three
+    -- quarters of their own damage dealt (a fury warrior or a rogue who ate a cleave deals far more than they take)
+    if tankClass and taken > 0 and taken >= most * 0.5 and taken >= dmg * 0.75 then return "tank" end
     if m.class == "SHAMAN" and ((st.totems or 0) > 0 or (st.wf or 0) > 0) and heal > dmg * 0.2 then return "support" end
     return "damage"
 end
