@@ -108,7 +108,8 @@ local D = {
     { id = "k_openseating", class = "PRIEST", title = "Open Seating", label = "Holy Nova damage and healing", icon = "Spell_Holy_HolyNova", kind = "support",
       both = { "Holy Nova" }, unit = "Holy Nova damage and healing", steps = { 500, 1500, 3000, 6000, 12000 }, quote = "Everyone got something." },
     { id = "k_secondhelp", class = "PRIEST", title = "Second Helping", label = "Prayer of Mending healing", icon = "Spell_Holy_Heal02", kind = "support",
-      heal = { "Prayer of Mending" }, unit = "Prayer of Mending healing", steps = { 500, 1500, 3000, 6000, 12000 }, quote = "There's plenty to go around." },
+      heal = { "Prayer of Mending" }, unit = "Prayer of Mending healing", steps = { 500, 1500, 3000, 6000, 12000 },
+      raidSteps = { 500, 1500, 3000, 6000, 345000 }, quote = "There's plenty to go around." },
     { id = "k_afterhours", class = "PRIEST", title = "After Hours", label = "Spirit Tap procs", icon = "Spell_Shadow_Requiem", kind = "glory",
       stat = "spirittap", unit = "Spirit Taps", steps = { 1, 3, 5, 8, 12 }, quote = "The workday had technically ended." },
     { id = "k_closing", class = "PRIEST", title = "Closing Time", label = "Enemies feared by one Psychic Scream, nobody died", icon = "Spell_Shadow_PsychicScream", kind = "glory",
@@ -223,6 +224,20 @@ for _, d in ipairs(D) do
 end
 TS.CLASS_CARD_DEFS = BY_ID
 function TS.ClassCardDef(id) return BY_ID[id] end
+-- (0.44.24) a raid: its instance type says so, or (old runs saved without one) more than 5 were listed
+function TS.ClassRunIsRaid(run)
+    if not run then return false end
+    if TS.RunRaidKey and TS.RunRaidKey(run) then return true end
+    if run.itype then return run.itype == "raid" end
+    local n = 0
+    for _ in pairs(run.members or {}) do n = n + 1 end
+    return n > 5
+end
+-- the steps a class card is judged on in a run: its raid steps in a raid (Second Helping, user Dec 15), else its own
+function TS.ClassStepsFor(d, run)
+    if d.raidSteps and TS.ClassRunIsRaid(run) then return d.raidSteps end
+    return d.steps
+end
 local function classOK(d, class)
     if d.classes then return d.classes[class] == true end
     return d.class == class
@@ -743,7 +758,7 @@ function TS:ClassCardAwards(run, add, meter)
         if meter and run.meter then dmg, heal, pullMax = meterSums(run, name) end
         for _, d in ipairs(D) do
             if classOK(d, class) and not d.group then
-                local v, steps, label, extra, quoteTxt = nil, d.steps, d.unit, nil, nil
+                local v, steps, label, extra, quoteTxt = nil, TS.ClassStepsFor(d, run), d.unit, nil, nil
                 if d.dmg then if dmg then v = sumOf(dmg, d.dmg) end
                 elseif d.heal then
                     if heal then v = sumOf(heal, d.heal) end
