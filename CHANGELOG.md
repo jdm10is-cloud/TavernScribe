@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.44.22
+
+- House Special no longer goes to every warlock. A Healthstone doesn't say who made it, so the group's Healthstone healing used to be handed to each warlock in the group (a 40-person raid could hand out 10 Legendary copies). Now at most one warlock per run gets it: the one seen making the most Healthstones during the run (a tie: nobody); if nobody was seen making any, the only warlock in the group; otherwise nobody. The add-on can only see casts by you and your own party (party1-4), so in a raid a maker outside your subgroup isn't seen.
+- Past runs are cleaned once at login: extra House Special cards are removed from the run and from each player's collection, keeping only the holder by the new rule (old runs never recorded who made stones, so that's the only warlock, or nobody). A backup is kept; `/ts housespecial undo` puts them back. Removed copies can't come back through a guildmate's older copy of the run.
+- The card's front is shorter so it fits: "10,800 Healthstone healing · group total". The back says it's the group's total and not proof the holder made every stone, how many stones were used, and why they hold it (seen making N, or the only warlock).
+- Card steps unchanged. No other card hands a group-only total to every member (Healthstones were the only one).
+
 ## 0.44.21
 
 - Class cards now have a back. Second Helping, Walk It Off, Bear Necessities and every other class card were blank on the back (title, number and "click to turn back" only). Spell cards now list the holder's spells with the card's own spell in gold, its share of their total healing or damage and where it ranked, and the most it did in one fight (with how many fights it showed up in). Uptime cards show minutes up out of minutes in combat. Count cards show the run's length and about how often it happened. On Loan lists who received it. Notes like "With Gore Drinker" move to a grey line on the back. Only numbers the run saved are shown; an older card without them says so in one short line.

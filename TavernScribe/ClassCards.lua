@@ -505,6 +505,11 @@ function TS:ClassCardCast(unit, castGUID, spellID)
     if not name then return end
     local who = unitName(unit)
     if not who or not self.run.members[who] then return end
+    -- (0.44.22) Healthstones made during the run (seen only for you and your own party: party1-4)
+    if name:find("Create Healthstone", 1, true) or name == "Ritual of Souls" then
+        local k = kOf(who)
+        if k then k.hsMade = (k.hsMade or 0) + 1 end
+    end
     local ids = castCardsFor(name)
     if ids then
         local k = kOf(who)
@@ -799,14 +804,12 @@ function TS:ClassCardAwards(run, add, meter)
                         extra = "Counted by casts: no Inferno damage was in the meter"
                     end
                 elseif d.fn == "healthstone" then
-                    if meter then
+                    -- (0.44.22) a Healthstone doesn't say who made it: the group's total goes to ONE warlock at most
+                    -- (TS.HouseSpecialHolder), never to every warlock in the group
+                    if meter and TS.HouseSpecialHolder(run) == name then
                         v = (run.unnamedGiven and run.unnamedGiven.hstone) or 0
-                        local uses = 0
-                        for _, om in pairs(run.members) do
-                            for sn, n in pairs(om.stats and om.stats.consumBy or {}) do if sn:find("Healthstone", 1, true) then uses = uses + n end end
-                        end
-                        label = "party healing from Healthstones"
-                        if uses > 0 then extra = uses .. (uses == 1 and " Healthstone used" or " Healthstones used") .. " by the party" end
+                        label = "Healthstone healing"
+                        extra = "group total"
                     end
                 elseif d.fn == "pullmax" and pullMax then
                     v = sumOf(pullMax, d.pull)
@@ -852,6 +855,99 @@ function TS:ClassCardAwards(run, add, meter)
         end
     end
 end
+
+-- (0.44.22) who gets House Special, at most one warlock per run:
+--   the warlock seen making the most Healthstones during it (a tie: nobody);
+--   none seen making any: the only warlock in the group, if there was exactly one;
+--   otherwise nobody. Returns name, how ("made" or "only"), stones seen made.
+function TS.HouseSpecialHolder(run)
+    local best, bestN, tie, locks, only = nil, 0, false, 0, nil
+    for name, m in pairs(run and run.members or {}) do
+        if m.class == "WARLOCK" then
+            locks = locks + 1; only = name
+            local n = (m.stats and m.stats.k and m.stats.k.hsMade) or 0
+            if n > bestN then best, bestN, tie = name, n, false
+            elseif n > 0 and n == bestN then tie = true end
+        end
+    end
+    if best then
+        if tie then return nil end
+        return best, "made", bestN
+    end
+    if locks == 1 then return only, "only", 0 end
+    return nil
+end
+
+-- (0.44.22) runs saved before 0.44.22 gave House Special to every warlock. Once: keep it only for the holder by the
+-- rule above (old runs never saw who made stones, so that is the only warlock, or nobody) and remove the rest,
+-- from the run and from each player's collection. A backup is kept; /ts housespecial undo puts them back.
+TS.HS_FIX_ID = "0.44.22-hs"
+function TS:HouseSpecialCleanup()
+    local db = self.db
+    if not db or db.hsFix then return 0 end
+    local fix = { id = TS.HS_FIX_ID, at = TS.now and TS.now() or 0, runs = {}, copies = {} }
+    local doomed = {} -- runId -> { [who] = true }
+    for id, run in pairs(db.runs or {}) do
+        local keep = TS.HouseSpecialHolder(run)
+        for _, ln in ipairs({ "cards", "recorded" }) do
+            local list = run[ln]
+            for i = #(list or {}), 1, -1 do
+                local c = list[i]
+                if c.c == "k_housespecial" and c.who ~= keep then
+                    fix.runs[#fix.runs + 1] = { run = id, list = ln, idx = i, card = c }
+                    table.remove(list, i)
+                    run.removed = run.removed or {}
+                    run.removed["k_housespecial|" .. tostring(c.who)] = TS.HS_FIX_ID
+                    doomed[id] = doomed[id] or {}
+                    doomed[id][c.who] = true
+                end
+            end
+        end
+    end
+    for pn, p in pairs(db.players or {}) do
+        for i = #(p.cards or {}), 1, -1 do
+            local pc = p.cards[i]
+            if pc.c == "k_housespecial" and pc.r and doomed[pc.r] and doomed[pc.r][pn] then
+                fix.copies[#fix.copies + 1] = { p = pn, idx = i, card = pc }
+                table.remove(p.cards, i)
+            end
+        end
+    end
+    db.hsFix = fix
+    return #fix.runs
+end
+
+function TS:HouseSpecialUndo()
+    local db = self.db
+    local fix = db and db.hsFix
+    if not fix or fix.undone then return 0 end
+    -- back in reverse order of removal, so each lands at its old place
+    for i = #fix.runs, 1, -1 do
+        local e = fix.runs[i]
+        local run = db.runs[e.run]
+        if run then
+            run[e.list] = run[e.list] or {}
+            table.insert(run[e.list], math.min(e.idx, #run[e.list] + 1), e.card)
+            if run.removed then
+                run.removed["k_housespecial|" .. tostring(e.card.who)] = nil
+                if not next(run.removed) then run.removed = nil end
+            end
+        end
+    end
+    for i = #fix.copies, 1, -1 do
+        local e = fix.copies[i]
+        local p = db.players[e.p]
+        if p then p.cards = p.cards or {}; table.insert(p.cards, math.min(e.idx, #p.cards + 1), e.card) end
+    end
+    fix.undone = true
+    return #fix.runs
+end
+TS:RegisterEvent("PLAYER_LOGIN", function(self)
+    local ok, n = pcall(self.HouseSpecialCleanup, self)
+    if ok and type(n) == "number" and n > 0 then
+        self.Print(n .. " extra House Special card(s) from past runs removed: it goes to one warlock per run now. /ts housespecial undo puts them back.")
+    elseif not ok then TS.CaptureError("housespecial", n) end
+end)
 
 -- casts some fn-cards count as their fallback (Piercing Howl, Inferno, Demonic Sacrifice, Earthbind Totem)
 local EXTRA_CASTS = { ["Piercing Howl"] = "k_waitup_cast", ["Inferno"] = "k_delivery_cast", ["Demonic Sacrifice"] = "k_staffreduction_cast",

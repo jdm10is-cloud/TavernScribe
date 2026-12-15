@@ -145,7 +145,27 @@ function TS:CardBack(card, holder)
         local both = d.both or (d.fn == "shock" and { "Holy Shock" })
         local list = d.heal or d.dmg or both or d.pull
         local heal = d.heal ~= nil
-        if list and match then
+        if d.fn == "healthstone" then
+            -- (0.44.22) the group's total, and why this warlock holds it (one per run at most)
+            local who = holder and TS.first(holder) or "they"
+            out.facts[#out.facts + 1] = "Healing from every Healthstone the group used: not proof " .. who .. " made them all"
+            local uses = 0
+            for _, om in pairs(run and run.members or {}) do
+                for sn, x in pairs(om.stats and om.stats.consumBy or {}) do if type(x) == "number" and sn:find("Healthstone", 1, true) then uses = uses + x end end
+            end
+            if uses > 0 then out.facts[#out.facts + 1] = uses .. (uses == 1 and " Healthstone used" or " Healthstones used") end
+            local h, how, made
+            if run then h, how, made = TS.HouseSpecialHolder(run) end
+            if h == holder and how == "made" then
+                out.facts[#out.facts + 1] = "Seen making " .. made .. (made == 1 and " Healthstone" or " Healthstones") .. " during the run, more than any other warlock"
+            elseif h == holder and how == "only" then
+                out.facts[#out.facts + 1] = "The only warlock in the group"
+            elseif run then
+                out.facts[#out.facts + 1] = "Who made the stones wasn't seen for this expedition"
+            end
+            -- (the front's " · group total" is said above already)
+            out.unit = (out.unit or ""):gsub(" · group total$", "")
+        elseif list and match then
             local whole = s[heal and "healSpells" or "dmgSpells"] or s[heal and "healBy" or "dmgBy"]
             -- the meter's fights: the biggest single fight, and how many fights it showed up in
             local best, used, fights = 0, 0, 0

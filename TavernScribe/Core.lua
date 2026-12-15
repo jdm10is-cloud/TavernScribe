@@ -427,6 +427,10 @@ SlashCmdList.TAVERNSCRIBE = function(msg)
         if r4 and r4 > 0 then TS.Print(string.format("Repair %s: %d Counterspeller card(s) raised on the Counterspell steps. /ts repair undo restores.", TS.REPAIR4_ID, r4)) end
         if r3 then TS.Print(string.format("Repair %s: %d award(s) re-rated on the 0.43 steps. /ts repair undo restores; /ts repair confirm makes it permanent.", TS.REPAIR3_ID, r3))
         elseif n == 0 and not removed then TS.Print("Nothing to repair.") end
+    elseif msg == "housespecial undo" then
+        -- (0.44.22) put back the extra House Special cards the one-time cleanup removed
+        local n = TS:HouseSpecialUndo()
+        TS.Print(n > 0 and (n .. " House Special card(s) put back.") or "Nothing to put back.")
     elseif msg == "repair undo" then
         -- the newest repair first: 0.43-r3, then 0.42-r2, and only then 0.41-r1
         if TS.db.repair4Backup then
