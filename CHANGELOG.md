@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.44.23
+
+- House Special is now one shared card per run for the group's warlocks, in four variants by group size: **House Special (5-man)**, **(10-man)**, **(20-man)** and **(40-man)**. Every warlock in the group gets a copy, marked as shared (like the shamans' shared Windfury card), and it never counts toward one warlock's personal best. This replaces 0.44.22's one-warlock rule; who made the stones is no longer looked for.
+- Which variant: a dungeon is always 5-man (even if a swap listed 6+ people). A raid goes by everyone listed in the group during it: up to 5 is 5-man, up to 10 is 10-man, up to 20 is 20-man, anything bigger is 40-man. Old runs saved without an instance type count as a raid when more than 5 were listed.
+- Steps: 5-man keeps the dungeon steps (600/1,800/3,600/6,000/9,600). The others are those times size/5: 10-man 1,200/3,600/7,200/12,000/19,200; 20-man 2,400/7,200/14,400/24,000/38,400; 40-man 4,800/14,400/28,800/48,000/76,800. A 40-person Onyxia run with 10,800 Healthstone healing is now Common, not Legendary. No other card's steps changed.
+- Past runs are reworked once at login: every per-warlock House Special is taken out of the run and each collection, and the run gets its one shared card at the right size and rarity, from the group total the run saved (or, for an older run without it, the old card's amount). This also covers runs 0.44.22's cleanup already touched; that cleanup no longer runs. A backup is kept; `/ts housespecial undo` puts the old cards back (both this rework and 0.44.22's). Removed copies can't come back through a guildmate's older copy of the run.
+- Back: who shares it, "Healing from every Healthstone the group used: not proof they made them all", stones used, and "40-man card: N people in the group". Front: "10,800 Healthstone healing · group total".
+
 ## 0.44.22
 
 - House Special no longer goes to every warlock. A Healthstone doesn't say who made it, so the group's Healthstone healing used to be handed to each warlock in the group (a 40-person raid could hand out 10 Legendary copies). Now at most one warlock per run gets it: the one seen making the most Healthstones during the run (a tie: nobody); if nobody was seen making any, the only warlock in the group; otherwise nobody. The add-on can only see casts by you and your own party (party1-4), so in a raid a maker outside your subgroup isn't seen.

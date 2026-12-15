@@ -428,7 +428,7 @@ SlashCmdList.TAVERNSCRIBE = function(msg)
         if r3 then TS.Print(string.format("Repair %s: %d award(s) re-rated on the 0.43 steps. /ts repair undo restores; /ts repair confirm makes it permanent.", TS.REPAIR3_ID, r3))
         elseif n == 0 and not removed then TS.Print("Nothing to repair.") end
     elseif msg == "housespecial undo" then
-        -- (0.44.22) put back the extra House Special cards the one-time cleanup removed
+        -- (0.44.22/0.44.23) put back the old House Special cards the one-time cleanups removed
         local n = TS:HouseSpecialUndo()
         TS.Print(n > 0 and (n .. " House Special card(s) put back.") or "Nothing to put back.")
     elseif msg == "repair undo" then

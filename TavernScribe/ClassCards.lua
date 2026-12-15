@@ -182,8 +182,16 @@ local D = {
       fn = "oops", fear = "lastorders", oops = "wiped", unit = "", fixed = true, quote = "No encore was requested." },
     { id = "k_delivery", class = "WARLOCK", title = "Special Delivery", label = "Inferno damage", icon = "Spell_Shadow_SummonInfernal", kind = "glory",
       fn = "inferno", unit = "", steps = { 1000, 3000, 6000, 10000, 16000 }, castSteps = { 1, 2, 3, 4, 5 }, quote = "We'll need a bigger doorstep." },
-    { id = "k_housespecial", class = "WARLOCK", title = "House Special", label = "Party healing from Healthstones", icon = "INV_Stone_04", kind = "support",
-      fn = "healthstone", unit = "", steps = { 600, 1800, 3600, 6000, 9600 }, quote = "One per customer, please." },
+    -- (0.44.23) House Special: one shared card per run for the group's warlocks, by group size (a Healthstone
+    -- doesn't say who made it). 5-man keeps the dungeon steps; bigger groups scale them by size / 5.
+    { id = "k_housespecial", class = "WARLOCK", title = "House Special (5-man)", label = "Group healing from Healthstones", icon = "INV_Stone_04", kind = "support",
+      fn = "healthstone", group = true, size = 5, unit = "", steps = { 600, 1800, 3600, 6000, 9600 }, quote = "One per customer, please." },
+    { id = "k_housespecial10", class = "WARLOCK", title = "House Special (10-man)", label = "Group healing from Healthstones", icon = "INV_Stone_04", kind = "support",
+      fn = "healthstone", group = true, size = 10, unit = "", steps = { 1200, 3600, 7200, 12000, 19200 }, quote = "One per customer, please." },
+    { id = "k_housespecial20", class = "WARLOCK", title = "House Special (20-man)", label = "Group healing from Healthstones", icon = "INV_Stone_04", kind = "support",
+      fn = "healthstone", group = true, size = 20, unit = "", steps = { 2400, 7200, 14400, 24000, 38400 }, quote = "One per customer, please." },
+    { id = "k_housespecial40", class = "WARLOCK", title = "House Special (40-man)", label = "Group healing from Healthstones", icon = "INV_Stone_04", kind = "support",
+      fn = "healthstone", group = true, size = 40, unit = "", steps = { 4800, 14400, 28800, 48000, 76800 }, quote = "One per customer, please." },
     { id = "k_timeout", class = "WARLOCK", title = "Time Out", label = "Banish casts", icon = "Spell_Shadow_Cripple", kind = "support",
       cast = { "Banish" }, unit = "Banishes", steps = { 1, 3, 5, 8, 12 }, quote = "Sit there and think about it." },
     { id = "k_shortcontract", class = "WARLOCK", title = "Short Contract", label = "Subjugate Demon casts", icon = "Spell_Shadow_EnslaveDemon", kind = "comedy",
@@ -505,11 +513,6 @@ function TS:ClassCardCast(unit, castGUID, spellID)
     if not name then return end
     local who = unitName(unit)
     if not who or not self.run.members[who] then return end
-    -- (0.44.22) Healthstones made during the run (seen only for you and your own party: party1-4)
-    if name:find("Create Healthstone", 1, true) or name == "Ritual of Souls" then
-        local k = kOf(who)
-        if k then k.hsMade = (k.hsMade or 0) + 1 end
-    end
     local ids = castCardsFor(name)
     if ids then
         local k = kOf(who)
@@ -726,6 +729,8 @@ end
 
 -- Adds the class cards earned in a run (add(cardId, who, stat) from ComputeAwards). Rarity is set here, flat at every level.
 function TS:ClassCardAwards(run, add, meter)
+    -- (0.44.23) House Special: one shared card for the group's warlocks, by group size
+    TS:HouseSpecialAward(run, add, meter)
     local names = {}
     for name in pairs(run.members or {}) do names[#names + 1] = name end
     table.sort(names)
@@ -737,7 +742,7 @@ function TS:ClassCardAwards(run, add, meter)
         local dmg, heal, pullMax
         if meter and run.meter then dmg, heal, pullMax = meterSums(run, name) end
         for _, d in ipairs(D) do
-            if classOK(d, class) then
+            if classOK(d, class) and not d.group then
                 local v, steps, label, extra, quoteTxt = nil, d.steps, d.unit, nil, nil
                 if d.dmg then if dmg then v = sumOf(dmg, d.dmg) end
                 elseif d.heal then
@@ -803,14 +808,6 @@ function TS:ClassCardAwards(run, add, meter)
                         v, steps, label = k.casts and k.casts.k_delivery_cast or 0, d.castSteps, "Infernos"
                         extra = "Counted by casts: no Inferno damage was in the meter"
                     end
-                elseif d.fn == "healthstone" then
-                    -- (0.44.22) a Healthstone doesn't say who made it: the group's total goes to ONE warlock at most
-                    -- (TS.HouseSpecialHolder), never to every warlock in the group
-                    if meter and TS.HouseSpecialHolder(run) == name then
-                        v = (run.unnamedGiven and run.unnamedGiven.hstone) or 0
-                        label = "Healthstone healing"
-                        extra = "group total"
-                    end
                 elseif d.fn == "pullmax" and pullMax then
                     v = sumOf(pullMax, d.pull)
                 elseif d.fn == "shieldslam" then
@@ -856,50 +853,117 @@ function TS:ClassCardAwards(run, add, meter)
     end
 end
 
--- (0.44.22) who gets House Special, at most one warlock per run:
---   the warlock seen making the most Healthstones during it (a tie: nobody);
---   none seen making any: the only warlock in the group, if there was exactly one;
---   otherwise nobody. Returns name, how ("made" or "only"), stones seen made.
-function TS.HouseSpecialHolder(run)
-    local best, bestN, tie, locks, only = nil, 0, false, 0, nil
-    for name, m in pairs(run and run.members or {}) do
-        if m.class == "WARLOCK" then
-            locks = locks + 1; only = name
-            local n = (m.stats and m.stats.k and m.stats.k.hsMade) or 0
-            if n > bestN then best, bestN, tie = name, n, false
-            elseif n > 0 and n == bestN then tie = true end
-        end
+-- (0.44.23) House Special by group size: which variant a run gets. Not a raid (a dungeon, even with a swap that
+-- listed 6+ people): 5-man. A raid: everyone listed in the group during it, <=5 5-man, <=10 10-man, <=20 20-man,
+-- else 40-man. Old runs saved without an instance type count as a raid when more than 5 were listed.
+local HS_BY_SIZE = { [5] = "k_housespecial", [10] = "k_housespecial10", [20] = "k_housespecial20", [40] = "k_housespecial40" }
+TS.HOUSE_SPECIAL_IDS = { k_housespecial = true, k_housespecial10 = true, k_housespecial20 = true, k_housespecial40 = true }
+function TS.HouseSpecialSize(run)
+    local n = 0
+    for _ in pairs(run and run.members or {}) do n = n + 1 end
+    local raid = run and (run.itype == "raid" or (run.itype == nil and n > 5))
+    if not raid or n <= 5 then return 5, n end
+    if n <= 10 then return 10, n end
+    if n <= 20 then return 20, n end
+    return 40, n
+end
+-- the run's one House Special: def, the group's Healthstone healing, its rarity, the warlocks (sorted), the size.
+-- fallback: the amount an old card recorded, for runs saved without the group total.
+function TS.HouseSpecialFor(run, fallback)
+    local locks = {}
+    for name, m in pairs(run and run.members or {}) do if m.class == "WARLOCK" then locks[#locks + 1] = name end end
+    if #locks == 0 then return nil end
+    table.sort(locks)
+    local v = (run.unnamedGiven and run.unnamedGiven.hstone) or fallback or 0
+    v = math.floor(v)
+    if v <= 0 then return nil end
+    local size = TS.HouseSpecialSize(run)
+    local d = BY_ID[HS_BY_SIZE[size]]
+    local q = rarity(v, d.steps)
+    if q <= 0 then return nil end
+    return d, v, q, locks, size
+end
+function TS.HouseSpecialBy(locks)
+    local names = {}
+    for i = 1, math.min(5, #locks) do names[i] = TS.first(locks[i]) end
+    local more = #locks > 5 and (" and " .. (#locks - 5) .. " more") or ""
+    if #locks == 1 then return "Earned by the group with " .. names[1] end
+    return "Shared by the warlocks: " .. table.concat(names, ", ") .. more
+end
+function TS:HouseSpecialAward(run, add, meter)
+    if not meter then return end
+    local d, v, q, locks = TS.HouseSpecialFor(run)
+    if not d then return end
+    local c = add(d.id, "group", comma(v) .. " Healthstone healing · group total")
+    if c then
+        c.v, c.q, c.fixedQ = v, q, true
+        c.tv = table.concat(d.steps, "/") .. " class"
+        c.by, c.with = TS.HouseSpecialBy(locks), locks
     end
-    if best then
-        if tie then return nil end
-        return best, "made", bestN
-    end
-    if locks == 1 then return only, "only", 0 end
-    return nil
 end
 
--- (0.44.22) runs saved before 0.44.22 gave House Special to every warlock. Once: keep it only for the holder by the
--- rule above (old runs never saw who made stones, so that is the only warlock, or nobody) and remove the rest,
--- from the run and from each player's collection. A backup is kept; /ts housespecial undo puts them back.
+-- (0.44.23) past runs: House Special went to each warlock alone (before 0.44.22: every warlock; 0.44.22: one at
+-- most). Once: take out every per-warlock House Special and award the run's one shared card at its group size,
+-- from the group total the run saved (or the old card's amount). The same in each player's collection. A backup is
+-- kept; /ts housespecial undo puts the old cards back. The 0.44.22 cleanup no longer runs; its backup stays undoable.
 TS.HS_FIX_ID = "0.44.22-hs"
-function TS:HouseSpecialCleanup()
+TS.HS_REWORK_ID = "0.44.23-hs"
+function TS:HouseSpecialRework()
     local db = self.db
-    if not db or db.hsFix then return 0 end
-    local fix = { id = TS.HS_FIX_ID, at = TS.now and TS.now() or 0, runs = {}, copies = {} }
-    local doomed = {} -- runId -> { [who] = true }
-    for id, run in pairs(db.runs or {}) do
-        local keep = TS.HouseSpecialHolder(run)
+    if not db or db.hsRework then return 0, 0 end
+    local fix = { id = TS.HS_REWORK_ID, at = TS.now and TS.now() or 0, runs = {}, copies = {}, added = {} }
+    local ids = {}
+    for id in pairs(db.runs or {}) do ids[#ids + 1] = id end
+    table.sort(ids, function(a, b) return tostring(a) < tostring(b) end)
+    local gone, made = {}, 0
+    for _, id in ipairs(ids) do
+        local run = db.runs[id]
+        local oldV, place = nil, nil
         for _, ln in ipairs({ "cards", "recorded" }) do
             local list = run[ln]
             for i = #(list or {}), 1, -1 do
                 local c = list[i]
-                if c.c == "k_housespecial" and c.who ~= keep then
+                if TS.HOUSE_SPECIAL_IDS[c.c] and c.who ~= "group" then
                     fix.runs[#fix.runs + 1] = { run = id, list = ln, idx = i, card = c }
                     table.remove(list, i)
                     run.removed = run.removed or {}
-                    run.removed["k_housespecial|" .. tostring(c.who)] = TS.HS_FIX_ID
-                    doomed[id] = doomed[id] or {}
-                    doomed[id][c.who] = true
+                    run.removed[c.c .. "|" .. tostring(c.who)] = TS.HS_REWORK_ID
+                    if tonumber(c.v) and tonumber(c.v) > (oldV or 0) then oldV = tonumber(c.v) end
+                    place = { ln, i }
+                    gone[id] = true
+                end
+            end
+        end
+        local had = false
+        for _, ln in ipairs({ "cards", "recorded" }) do
+            for _, c in ipairs(run[ln] or {}) do if TS.HOUSE_SPECIAL_IDS[c.c] and c.who == "group" then had = true end end
+        end
+        -- re-award only where a House Special was given before (by this version or 0.44.22's cleanup backup)
+        local before = gone[id]
+        for _, e in ipairs(db.hsFix and not db.hsFix.undone and db.hsFix.runs or {}) do
+            if e.run == id then
+                before = true
+                if tonumber(e.card.v) and tonumber(e.card.v) > (oldV or 0) then oldV = tonumber(e.card.v) end
+            end
+        end
+        if before and not had then
+            local d, v, q, locks = TS.HouseSpecialFor(run, oldV)
+            if d then
+                local c = { c = d.id, who = "group", q = q, st = comma(v) .. " Healthstone healing · group total", v = v, fixedQ = true,
+                    tv = table.concat(d.steps, "/") .. " class", by = TS.HouseSpecialBy(locks), with = locks, r = id }
+                local ln = place and place[1] or "recorded"
+                run[ln] = run[ln] or {}
+                local idx = math.min(place and place[2] or (#run[ln] + 1), #run[ln] + 1)
+                table.insert(run[ln], idx, c)
+                fix.added[#fix.added + 1] = { run = id, list = ln, card = c }
+                made = made + 1
+                for _, h in ipairs(locks) do
+                    local p = self.Player and self:Player(h, true)
+                    if p then
+                        p.cards = p.cards or {}
+                        local cp = { c = c.c, q = q, r = id, d = run.stop, dn = run.dungeon, st = c.st, sh = true, by = c.by, tv = c.tv, hsRework = true }
+                        table.insert(p.cards, cp)
+                    end
                 end
             end
         end
@@ -907,20 +971,17 @@ function TS:HouseSpecialCleanup()
     for pn, p in pairs(db.players or {}) do
         for i = #(p.cards or {}), 1, -1 do
             local pc = p.cards[i]
-            if pc.c == "k_housespecial" and pc.r and doomed[pc.r] and doomed[pc.r][pn] then
+            if TS.HOUSE_SPECIAL_IDS[pc.c] and not pc.sh and pc.r and gone[pc.r] then
                 fix.copies[#fix.copies + 1] = { p = pn, idx = i, card = pc }
                 table.remove(p.cards, i)
             end
         end
     end
-    db.hsFix = fix
-    return #fix.runs
+    db.hsRework = fix
+    return #fix.runs, made
 end
 
-function TS:HouseSpecialUndo()
-    local db = self.db
-    local fix = db and db.hsFix
-    if not fix or fix.undone then return 0 end
+local function undoRemoved(db, fix, tag)
     -- back in reverse order of removal, so each lands at its old place
     for i = #fix.runs, 1, -1 do
         local e = fix.runs[i]
@@ -929,7 +990,8 @@ function TS:HouseSpecialUndo()
             run[e.list] = run[e.list] or {}
             table.insert(run[e.list], math.min(e.idx, #run[e.list] + 1), e.card)
             if run.removed then
-                run.removed["k_housespecial|" .. tostring(e.card.who)] = nil
+                local key = tostring(e.card.c) .. "|" .. tostring(e.card.who)
+                if run.removed[key] == tag then run.removed[key] = nil end
                 if not next(run.removed) then run.removed = nil end
             end
         end
@@ -942,10 +1004,31 @@ function TS:HouseSpecialUndo()
     fix.undone = true
     return #fix.runs
 end
+-- puts back what the 0.44.23 rework took out (and takes out the shared cards it gave), then the 0.44.22 cleanup's
+function TS:HouseSpecialUndo()
+    local db = self.db
+    if not db then return 0 end
+    local n = 0
+    local rw = db.hsRework
+    if rw and not rw.undone then
+        for _, e in ipairs(rw.added or {}) do
+            local run = db.runs[e.run]
+            local list = run and run[e.list] or {}
+            for i = #list, 1, -1 do if list[i] == e.card then table.remove(list, i) end end
+        end
+        for _, p in pairs(db.players or {}) do
+            for i = #(p.cards or {}), 1, -1 do if p.cards[i].hsRework then table.remove(p.cards, i) end end
+        end
+        n = n + undoRemoved(db, rw, TS.HS_REWORK_ID)
+    end
+    if db.hsFix and not db.hsFix.undone then n = n + undoRemoved(db, db.hsFix, TS.HS_FIX_ID) end
+    return n
+end
 TS:RegisterEvent("PLAYER_LOGIN", function(self)
-    local ok, n = pcall(self.HouseSpecialCleanup, self)
-    if ok and type(n) == "number" and n > 0 then
-        self.Print(n .. " extra House Special card(s) from past runs removed: it goes to one warlock per run now. /ts housespecial undo puts them back.")
+    local ok, n, made = pcall(self.HouseSpecialRework, self)
+    if ok and type(n) == "number" and (n > 0 or (made or 0) > 0) then
+        self.Print("House Special is now one shared card per run, by group size: " .. n .. " old card(s) removed, " .. made
+            .. " shared card(s) given. /ts housespecial undo puts the old ones back.")
     elseif not ok then TS.CaptureError("housespecial", n) end
 end)
 
