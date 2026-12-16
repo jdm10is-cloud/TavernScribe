@@ -191,105 +191,6 @@ function TS:Thresholds(card, class)
     local cs = class and TS.CLASS_STEPS[card] and TS.CLASS_STEPS[card][class]
     return cs or TS.TEST_THRESHOLDS[card]
 end
--- (0.44.24) steps by the kind of run (user, Dec 15, from MausBot's Warcraft Logs pull: 93 Onyxia runs, 38 Barrow
--- Deeps runs with half the bosses down or more, 150 dungeon runs). Provisional: the user will check them in play.
---   * Onyxia's Lair and Barrow Deeps: their own five steps for the cards listed; no level-60 Uncommon floor there,
---     so Common shows. Cards not listed (Onyxia: interrupts, cleanses, purges) and other raids (Hyjal Summit):
---     the table above, as before.
---   * dungeons below 56: damage, healing and damage taken (and Windfury at 39-46) have a fixed four-step table per
---     level bracket in place of the level/60 scaling (Epic the cap); interrupts, totems and consumables have their
---     own dungeon steps at any level below 56, Legendary included (counts are not level-locked). Levels 56-60 and
---     everything else: as before.
---   * a /ts threshold override still wins everywhere; a Mage's interrupt steps hold except in a raid with its own.
--- Reputation runs get nothing special (user's call).
-TS.RAID_STEPS = {
-    onyxia = {
-        damage   = { 600000, 850000, 1150000, 1400000, 2250000 },
-        healing  = { 275000, 400000, 575000, 700000, 1200000 },
-        tank     = { 400000, 575000, 800000, 1100000, 2000000 },
-        windfury = { 150000, 200000, 280000, 325000, 550000 },
-        totems   = { 35, 45, 65, 80, 150 },
-        pharmacy = { 2, 3, 4, 6, 10 },
-    },
-    barrow = {
-        damage   = { 1700000, 2200000, 2450000, 2650000, 3600000 },
-        healing  = { 1400000, 1700000, 2000000, 2450000, 3000000 },
-        tank     = { 1050000, 1250000, 1550000, 1800000, 2500000 },
-        windfury = { 245000, 400000, 475000, 525000, 825000 },
-        kicks    = { 8, 11, 14, 20, 25 },
-        dispels  = { 35, 50, 85, 110, 160 },
-        purge    = { 8, 11, 13, 15, 18 },
-        totems   = { 80, 110, 135, 170, 240 },
-        pharmacy = { 5, 7, 8, 12, 28 },
-    },
-}
-TS.RAID_MATCH = { { key = "onyxia", match = "onyxia" }, { key = "barrow", match = "barrow deeps" } }
-TS.DUNGEON_TABLE_MAX = 55
-TS.DUNGEON_BRACKETS = {
-    { lo = 1, hi = 26, damage = { 25000, 55000, 75000, 95000 }, healing = { 15000, 25000, 35000, 45000 }, tank = { 20000, 25000, 30000, 40000 } },
-    { lo = 27, hi = 38, damage = { 75000, 115000, 150000, 175000 }, healing = { 30000, 40000, 55000, 75000 }, tank = { 30000, 40000, 50000, 65000 } },
-    { lo = 39, hi = 46, damage = { 110000, 130000, 170000, 225000 }, healing = { 40000, 60000, 80000, 105000 }, tank = { 40000, 55000, 65000, 80000 },
-      windfury = { 10000, 15000, 25000, 35000 } },
-    { lo = 47, hi = 55, damage = { 320000, 360000, 430000, 500000 }, healing = { 120000, 170000, 225000, 275000 }, tank = { 110000, 155000, 200000, 225000 } },
-}
--- counts in a dungeon below 56: the four new steps and the current Legendary step
-TS.DUNGEON_COUNT_STEPS = { kicks = { 3, 6, 12, 20, 110 }, totems = { 30, 45, 65, 85, 300 }, pharmacy = { 1, 2, 3, 4, 30 } }
--- which raid table a run uses (nil: none of its own)
-function TS.RunRaidKey(run)
-    local name = run and type(run.dungeon) == "string" and run.dungeon:lower()
-    if not name then return nil end
-    for _, r in ipairs(TS.RAID_MATCH) do if name:find(r.match, 1, true) then return r.key end end
-    return nil
-end
--- a dungeon (5-man instance), not a raid or battleground. Old runs without an instance type: 5 or fewer listed.
-function TS.RunIsDungeon(run)
-    if not run or TS.RunRaidKey(run) then return false end
-    if run.itype then return run.itype == "party" end
-    local n = 0
-    for _ in pairs(run.members or {}) do n = n + 1 end
-    return n > 0 and n <= 5
-end
-function TS.DungeonBracket(level)
-    for _, b in ipairs(TS.DUNGEON_BRACKETS) do if level >= b.lo and level <= b.hi then return b end end
-    return nil
-end
--- the steps a card is judged on in a run, and how: "raid" (own raid table, no floor), "dungeon" (own dungeon
--- table, no level scaling) or nil (the general table, read by TS.RarityOn as before). tag: saved with the award.
--- run may be nil (an old card whose run isn't saved here); then saved tag tells, else the general table.
-function TS:RunSteps(card, class, run, level, tag)
-    local own = self.db and self.db.thresholds and self.db.thresholds[card]
-    if own then return own, nil, nil end
-    level = level or 60
-    local rk = run and TS.RunRaidKey(run)
-    if not run and type(tag) == "string" then rk = tag:match("^raid:(%a+)$") end
-    local rt = rk and TS.RAID_STEPS[rk] and TS.RAID_STEPS[rk][card]
-    if rt then return rt, "raid", "raid:" .. rk end
-    local cs = class and TS.CLASS_STEPS[card] and TS.CLASS_STEPS[card][class]
-    if cs then return cs, nil, nil end
-    local dungeon
-    if run then dungeon = TS.RunIsDungeon(run) else dungeon = type(tag) == "string" and tag:match("^dng") ~= nil end
-    if dungeon and level <= TS.DUNGEON_TABLE_MAX then
-        local b = TS.DungeonBracket(level)
-        if b and b[card] then return b[card], "dungeon", "dng:" .. b.lo .. "-" .. b.hi end
-        if TS.DUNGEON_COUNT_STEPS[card] then return TS.DUNGEON_COUNT_STEPS[card], "dungeon", "dng" end
-    end
-    return TS.TEST_THRESHOLDS[card], nil, nil
-end
--- the rarity on steps from TS:RunSteps: its own tables are read as they are (no scaling, no floor), with Epic
--- still the cap below 60 for the level-scaled cards; the general table exactly as TS.RarityOn reads it
-function TS.RarityRun(card, v, steps, level, mode)
-    if not mode then return TS.RarityOn(card, v, steps, level) end
-    local q = 0
-    for i = 1, 5 do if steps[i] and v >= steps[i] then q = i end end
-    if q >= 5 and (TS.TEST_THRESHOLDS[card] or {}).scale and (level or 60) < TS.LEGENDARY_LEVEL then q = 4 end
-    return q
-end
--- the first step to earn the card at all, at a level
-function TS.FirstStepRun(card, steps, level, mode)
-    if not steps or not steps[1] then return nil end
-    if mode then return steps[1] end
-    return TS.StepsAt(card, steps, level)[1]
-end
 -- (0.44.8) The Shocker (interrupts): a long run offers more casts to cut off, so steps 2-5 are for a run of up to an
 -- hour and grow with its length (minutes / 60, at most 3x), rounded up. The first step (earning the card at all) never
 -- moves. The card still shows the true count; only the bar for each rarity rises. Applied when the card is awarded and
@@ -348,14 +249,12 @@ end
 function TS:TestQuality(c, run)
     if self.db.settings.testThresholds == false then return nil end
     local m = c.who ~= "group" and run.members[c.who]
+    local steps = TS.LengthSteps(c.c, self:Thresholds(c.c, m and m.class), TS.RunMinutes(run))
+    if not steps or not c.v then return nil end
     local level = 60
     if m and m.level then level = m.level elseif run.members[self.me] then level = run.members[self.me].level or 60 end
-    local base, mode, tag = self:RunSteps(c.c, m and m.class, run, level)
-    local steps = TS.LengthSteps(c.c, base, TS.RunMinutes(run))
-    if not steps or not c.v then return nil end
     c.lvl = level
-    c.stepsUsed, c.stepsTag = base, tag
-    local q = TS.RarityRun(c.c, c.v, steps, level, mode)
+    local q = TS.RarityOn(c.c, c.v, steps, level)
     return q > 0 and q or false
 end
 
@@ -378,12 +277,6 @@ function TS:ShownQ(c, holder)
     if cd then
         if cd.fixed or not cd.steps then return q end
         local steps = cd.steps
-        -- (0.44.24) raid steps: the run is a raid, or (its run not saved here) the award saved them
-        local crun = c.r and self.db and self.db.runs and self.db.runs[c.r]
-        if cd.raidSteps then
-            if crun then steps = TS.ClassStepsFor(cd, crun)
-            elseif c.tv and c.tv:find(table.concat(cd.raidSteps, "/") .. " ", 1, true) == 1 then steps = cd.raidSteps end
-        end
         if cd.castSteps and c.tv and c.tv:find(table.concat(cd.castSteps, "/") .. " ", 1, true) == 1 then steps = cd.castSteps end
         local now = 0
         for i = 1, 5 do if steps[i] and v >= steps[i] then now = i end end
@@ -398,13 +291,10 @@ function TS:ShownQ(c, holder)
         local p = self.db and self.db.players and self.db.players[holder]
         class = (m and m.class) or (p and p.class)
     end
-    -- (0.44.24) read against the run's own raid or dungeon table (the run, else the tag the award saved)
-    local level = (holder and self:CardLevel(c, holder)) or 60
-    local tag = type(c.tv) == "string" and c.tv:match(" (raid:%a+)") or (type(c.tv) == "string" and c.tv:match(" (dng[%d%-:]*)"))
-    local steps, mode = self:RunSteps(c.c, class, run, level, tag)
-    if c.c == "kicks" and not class and mode ~= "raid" then return q end
+    if c.c == "kicks" and not class then return q end
+    local steps = self:Thresholds(c.c, class)
     if not steps then return q end
-    local now = TS.RarityRun(c.c, v, steps, level, mode)
+    local now = TS.RarityOn(c.c, v, steps, (holder and self:CardLevel(c, holder)) or 60)
     return math.max(1, now)
 end
 -- a "New Tier" badge only holds while the card still shows the rarity it was celebrated at
@@ -538,8 +428,9 @@ function TS:ComputeAwardsInScope(run)
     -- (with the test thresholds off, a developer setting, only the leader above the old minimum)
     local stepsOn = self.db.settings.testThresholds ~= false
     local function firstStep(cardId, level, class)
-        local steps, mode = self:RunSteps(cardId, class, run, level)
-        return TS.FirstStepRun(cardId, steps, level or 60, mode)
+        local steps = self:Thresholds(cardId, class)
+        if not steps or not steps[1] then return nil end
+        return TS.StepsAt(cardId, steps, level)[1]
     end
     local function qualifiers(cardId, stat, trustStat, minOff, label)
         local out = {}
@@ -834,9 +725,8 @@ function TS:ComputeAwardsInScope(run)
                 c.q = q; c.tq = true
                 -- the steps it was judged by, kept with the award (later changes never alter it)
                 local hm = c.who ~= "group" and run.members[c.who]
-                local steps = c.stepsUsed or self:Thresholds(c.c, hm and hm.class) or {}
-                c.tv = table.concat(steps, "/") .. "@L" .. tostring(c.lvl or "?") .. (c.stepsTag and (" " .. c.stepsTag) or "")
-                c.stepsUsed, c.stepsTag = nil, nil
+                local steps = self:Thresholds(c.c, hm and hm.class) or {}
+                c.tv = table.concat(steps, "/") .. "@L" .. tostring(c.lvl or "?")
                 -- (0.44.8) a length-scaled card also keeps the steps it was actually judged on, and the run's length
                 if TS.LENGTH_SCALED[c.c] then
                     local mins = TS.RunMinutes(run)
