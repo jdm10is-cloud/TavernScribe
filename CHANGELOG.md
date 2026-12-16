@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.44.27
+
+- One rule for every class card: the five rarities sit at 10%, 25%, 42%, 65% and 100% of the Legendary number. Every card can now reach Legendary in a raid.
+- Raid numbers for damage and healing cards come from the Dec 15 Hyjal meters (best player lands Epic). Cards with no real number use 20 times the dungeon Legendary (estimate).
+- Scaling: by level below 60 (damage and healing totals), by raid size (House Special, raid Windfury), 0.6 in Onyxia's Lair, casts doubled in raids.
+- Windfury in a raid counts the whole raid's total on one card shared by the shamans (it counted only one group before). A saved raid's card is corrected once at login.
+
 ## 0.44.26
 
 - **Hyjal Summit has its own steps** (white / green / blue / purple / orange): damage 600k/1.2M/1.8M/2.4M/3.5M; healing 500k/1M/1.6M/2.1M/3.2M; damage taken 400k/800k/1.3M/1.8M/2.7M; Windfury 10k/25k/50k/100k/160k; interrupts 5/12/25/40/60; cleanses 10/15/30/50/80; purges 10/25/60/120/200; totems 40/90/150/220/300; consumables 3/7/12/18/30.

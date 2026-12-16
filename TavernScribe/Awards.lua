@@ -235,6 +235,71 @@ TS.RAID_STEPS = {
         pharmacy = { 5, 7, 8, 12, 28 },
     },
 }
+-- (0.44.27) the whole raid's Windfury Totem damage is a group total: these steps are for 20 players and scale with
+-- the raid's size (0.6 of them in Onyxia's Lair)
+TS.WF_RAID_STEPS = { 150000, 380000, 630000, 980000, 1500000 }
+function TS.FillRaidWindfury(c, run)
+    local total, by, shamans, n = 0, {}, {}, 0
+    for name, m in pairs(run.members or {}) do
+        n = n + 1
+        local v = m.stats and m.stats.wf or 0
+        if v > 0 then total = total + v; by[#by + 1] = { name, v } end
+        if m.class == "SHAMAN" then shamans[#shamans + 1] = name end
+    end
+    table.sort(by, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+    table.sort(shamans)
+    local parts, names = {}, {}
+    for i = 1, math.min(6, #by) do parts[i] = TS.first(by[i][1]) .. " " .. TS.FormatNumber(math.floor(by[i][2])) end
+    for i, s in ipairs(shamans) do names[i] = TS.first(s) end
+    local f = math.max(10, math.min(40, n)) / 20 * (TS.RunRaidKey(run) == "onyxia" and 0.6 or 1)
+    local steps, q = {}, 0
+    for i, s in ipairs(TS.WF_RAID_STEPS) do
+        steps[i] = math.floor(s * f / 1000 + 0.5) * 1000
+        if total >= steps[i] then q = i end
+    end
+    c.v = math.floor(total)
+    c.st = TS.FormatNumber(c.v) .. " Windfury damage: " .. table.concat(parts, ", ")
+    c.by = #names > 0 and ("The raid's shamans: " .. table.concat(names, ", ")) or "The raid's Windfury"
+    c.with = shamans
+    c.q, c.tq, c.wfRaid = math.max(1, q), true, true
+    c.tv = table.concat(steps, "/") .. " wfraid"
+    return c
+end
+-- once: a saved raid's Windfury card that counted only one group is given the raid's total (old values kept on it)
+function TS:RaidWindfuryFix()
+    local db, fixed = self.db, 0
+    if not db or db.wfRaidFix then return 0 end
+    for id, run in pairs(db.runs or {}) do
+        if TS.ClassRunIsRaid(run) and run.unnamedGiven and (run.unnamedGiven.wf or 0) > 0 then
+            local card
+            for _, ln in ipairs({ "cards", "recorded" }) do
+                for _, c in ipairs(run[ln] or {}) do
+                    if c.c == "windfury" and (not card or (c.v or 0) > (card.v or 0)) then card = c end
+                end
+            end
+            if card then
+                local new = TS.FillRaidWindfury({ c = "windfury" }, run)
+                if new.v > (card.v or 0) then
+                    local old = { v = card.v, st = card.st, q = card.q, tv = card.tv, by = card.by }
+                    for _, p in pairs(db.players or {}) do
+                        for _, pc in ipairs(p.cards or {}) do
+                            if pc.c == "windfury" and pc.r == id and pc.st == old.st then
+                                pc.wfOld = { v = pc.v, st = pc.st, q = pc.q, tv = pc.tv, by = pc.by }
+                                pc.v, pc.st, pc.q, pc.tv, pc.by = new.v, new.st, new.q, new.tv, new.by
+                            end
+                        end
+                    end
+                    card.wfOld = old
+                    card.v, card.st, card.q, card.tv, card.by = new.v, new.st, new.q, new.tv, new.by
+                    fixed = fixed + 1
+                end
+            end
+        end
+    end
+    db.wfRaidFix = fixed
+    return fixed
+end
+TS:RegisterEvent("PLAYER_LOGIN", function(self) TS.Safe("wffix", self.RaidWindfuryFix, self) end)
 TS.RAID_MATCH = { { key = "hyjal", match = "hyjal" }, { key = "onyxia", match = "onyxia" }, { key = "barrow", match = "barrow deeps" } }
 TS.DUNGEON_TABLE_MAX = 55
 TS.DUNGEON_BRACKETS = {
@@ -396,15 +461,25 @@ function TS:ShownQ(c, holder)
         local raid = false
         if crun then raid = TS.ClassRunIsRaid(crun)
         elseif c.dn and self.RaidTaleRaid and self:RaidTaleRaid(c.dn) then raid = true
-        elseif cd.raidSteps and type(c.tv) == "string" then
-            raid = c.tv:find(table.concat(cd.raidSteps, "/") .. " ", 1, true) == 1 or c.tv:find("/345000 ", 1, true) ~= nil
+        elseif type(c.tv) == "string" then
+            raid = c.tv:find(" class raid", 1, true) ~= nil or c.tv:find("/345000 ", 1, true) ~= nil
         end
-        local steps = (raid and cd.raidSteps) or cd.steps
-        if cd.castSteps and type(c.tv) == "string" and c.tv:find(table.concat(cd.castSteps, "/", 1, 4), 1, true) == 1 then
-            steps = raid and TS.RaidCap(cd.castSteps) or cd.castSteps
+        local as = (crun and raid and crun) or (raid and { itype = "raid", dungeon = c.dn }) or nil
+        local who = holder ~= "group" and (holder or c.who) or nil
+        local steps = TS.ClassStepsFor(cd, as, who and self:CardLevel(c, who))
+        if cd.castSteps and type(c.tv) == "string" and (c.tv:find(table.concat(cd.castSteps, "/", 1, 4), 1, true) == 1
+            or c.tv:find(table.concat(cd.raidCastSteps, "/", 1, 4), 1, true) == 1) then
+            steps = raid and cd.raidCastSteps or cd.castSteps
         end
         local now = 0
         for i = 1, 5 do if steps[i] and v >= steps[i] then now = i end end
+        return math.max(1, now)
+    end
+    -- (0.44.27) a raid's Windfury total carries its own group steps
+    local wfs = c.c == "windfury" and type(c.tv) == "string" and c.tv:match("^([%d/]+) wfraid")
+    if wfs then
+        local n, now = 0, 0
+        for x in wfs:gmatch("%d+") do n = n + 1; if v >= tonumber(x) then now = n end end
         return math.max(1, now)
     end
     if not TS.TEST_THRESHOLDS[c.c] or self.db.settings.testThresholds == false then return q end
@@ -658,7 +733,14 @@ function TS:ComputeAwardsInScope(run)
     end
     -- Best: the Windfury buff on each fighter said which shaman's totem it was (Auras.lua)
     local byBuff = false
-    if meter then
+    -- (0.44.27) in a raid the game only shows whose buff is on your own group of five, so per-shaman credit
+    -- drops most of it: one card for the whole raid's total, shared by the shamans
+    local raidWF = meter and wfTotal >= 500 and TS.ClassRunIsRaid(run) and ((run.unnamedGiven and run.unnamedGiven.wf) or 0) > 0
+    if raidWF then
+        byBuff = true
+        local c = add("windfury", "group", "")
+        if c then TS.FillRaidWindfury(c, run) end
+    elseif meter then
         local names = {}
         for name in pairs(run.members) do names[#names + 1] = name end
         table.sort(names)
@@ -844,8 +926,12 @@ function TS:ComputeAwardsInScope(run)
     local kept = {}
     for _, c in ipairs(cand) do
         c.mv = TS.MEASURE[c.c]
-        local q = self:TestQuality(c, run)
-        if q == false then
+        local q
+        if not c.wfRaid then q = self:TestQuality(c, run) end
+        if c.wfRaid then
+            c.wfRaid = nil
+            kept[#kept + 1] = c
+        elseif q == false then
             -- below the bar: no card
         else
             if q then

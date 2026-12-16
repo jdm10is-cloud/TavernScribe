@@ -4,10 +4,12 @@ Read this first in every new thread. Keep it short: overwrite it with each relea
 lasting rules in TavernScribe/DESIGN.md).
 
 ## Current state (2026-12-16)
-- **Release:** 0.44.26, committed on `main`; 0.44.25 is tagged and pushed. The user tags and pushes by hand.
-- **0.44.26:** Hyjal table and class raid ladders (user: mostly green/blue/purple now, nobody Legendary from the
-  first Hyjal night). Open: user saw orange Pharmacy/Pincushion/Tree Hugger/Demolition that the code rates lower,
-  cause unknown (asked for `/ts thresholds`); Windfury totals look low (asked for `/ts meters`).
+- **Release:** 0.44.27, committed on `main` (with 0.44.26); 0.44.25 is tagged and pushed. The user tags and pushes by hand.
+- **0.44.27:** one five-step shape for every class card (10/25/42/65/100% of Legendary), raid marks from the Dec 15
+  meters paste, scaling by level and raid size, one raid-wide Windfury card (+ one-time fix for saved raids).
+  Estimates: class cards with no real raid number use 20x the dungeon Legendary; Windfury raid group steps.
+- **0.44.26:** Hyjal table (user: mostly green/blue/purple now). Open: user saw orange Pharmacy/Pincushion/Tree
+  Hugger/Demolition that the code rates lower, cause unknown (ask for `/ts thresholds`).
 - **Tests:** the earlier test scripts are no longer on this machine. 0.44.25 was checked with a small load-and-rate
   check (MausBot workspace `tstest/t25.py`, `uv run -p 3.12 --with lupa`), not the old suite. Not tried in game.
 - **0.44.25:** raid marks for class cards (ClassCards.lua RAID_MARK), shown-rarity re-rating (Awards.lua ShownQ),

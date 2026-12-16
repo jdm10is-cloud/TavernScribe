@@ -85,17 +85,18 @@ function TS:CardBack(card, holder)
         return out
     elseif card.c == "windfury" then
         -- (0.44.19) up to five, from the full saved list when there is one (older cards saved only three)
-        if m and m.stats and m.stats.givenTo and m.stats.givenTo.wf then
+        local raidWF = type(card.tv) == "string" and card.tv:find(" wfraid", 1, true) ~= nil
+        if not raidWF and m and m.stats and m.stats.givenTo and m.stats.givenTo.wf then
             for _, pr in ipairs(sortedPairs(m.stats.givenTo.wf)) do
-                if #out.rows < 5 then out.rows[#out.rows + 1] = { TS.first(pr[1]), math.floor(pr[2]), run.members[pr[1]] and run.members[pr[1]].class } end
+                if #out.rows < 6 then out.rows[#out.rows + 1] = { TS.first(pr[1]), math.floor(pr[2]), run.members[pr[1]] and run.members[pr[1]].class } end
             end
         end
         if #out.rows == 0 then
-            for _, pr in ipairs(pairsOf(detail)) do if #out.rows < 5 then out.rows[#out.rows + 1] = { pr[1], pr[2], classOf(pr[1], run) } end end
+            for _, pr in ipairs(pairsOf(detail)) do if #out.rows < 6 then out.rows[#out.rows + 1] = { pr[1], pr[2], classOf(pr[1], run) } end end
         end
-        out.rowsTitle = #out.rows >= 5 and "Top 5 Contributors" or "Top Contributors"
+        out.rowsTitle = #out.rows >= 5 and ("Top " .. #out.rows .. " Contributors") or "Top Contributors"
         -- (how it was measured lives in the tooltip; the back is the deed's evidence)
-        if card.sh and card.by then out.facts[#out.facts + 1] = card.by end
+        if (card.sh or raidWF) and card.by then out.facts[#out.facts + 1] = card.by end
     elseif card.c == "k_dotouch" then
         -- (0.44.16) who wore this druid's Thorns, and the damage each one's Thorns did (the meter lists Thorns under
         -- its wearer; Auras.lua credits it to the druid who cast it)
