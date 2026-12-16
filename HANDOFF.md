@@ -4,8 +4,10 @@ Read this first in every new thread. Keep it short: overwrite it with each relea
 lasting rules in TavernScribe/DESIGN.md).
 
 ## Current state (2026-12-16)
-- **Release:** 0.44.25, committed on `main`. Not tagged or pushed: the user tags `v0.44.25` and pushes by hand
-  (GitHub Desktop: History, right-click the commit, Create Tag, then Push origin). Zip: `python tools/package.py` -> dist/.
+- **Release:** 0.44.26, committed on `main`; 0.44.25 is tagged and pushed. The user tags and pushes by hand.
+- **0.44.26:** Hyjal table and class raid ladders (user: mostly green/blue/purple now, nobody Legendary from the
+  first Hyjal night). Open: user saw orange Pharmacy/Pincushion/Tree Hugger/Demolition that the code rates lower,
+  cause unknown (asked for `/ts thresholds`); Windfury totals look low (asked for `/ts meters`).
 - **Tests:** the earlier test scripts are no longer on this machine. 0.44.25 was checked with a small load-and-rate
   check (MausBot workspace `tstest/t25.py`, `uv run -p 3.12 --with lupa`), not the old suite. Not tried in game.
 - **0.44.25:** raid marks for class cards (ClassCards.lua RAID_MARK), shown-rarity re-rating (Awards.lua ShownQ),

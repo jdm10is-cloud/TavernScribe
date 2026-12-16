@@ -226,7 +226,11 @@ function TS:CardBack(card, holder)
         end
     elseif card.c == "totems" then
         out.rowsTitle = "Totems planted"
-        for _, pr in ipairs(pairsOf(detail)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end
+        -- (0.44.26) up to six, from the saved run when there is one (older cards saved only three in their line)
+        for _, pr in ipairs(sortedPairs(m and m.stats and m.stats.totemBy)) do
+            if #out.rows < 6 then out.rows[#out.rows + 1] = { (pr[1]:gsub(" Totem$", "")), pr[2] } end
+        end
+        if #out.rows == 0 then for _, pr in ipairs(pairsOf(detail)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end end
     elseif card.c == "kicks" then
         out.rowsTitle = "Spells cut off"
         for _, pr in ipairs(sortedPairs(m and m.stats and m.stats.kickBy)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end
@@ -480,6 +484,12 @@ function TS:CardBack(card, holder)
             out.facts[#out.facts + 1] = "Counted the older way (gear put on during the run, swaps included). Item names weren't recorded"
         end
     elseif card.c == "deathless" or (def and def.ladder) or card.c == "barely" or card.c == "controlledchaos" then
+        -- (0.44.26) which tier of its family this is, and what the next one needs
+        local L = def and def.ladder and TS.LADDERS[def.ladder]
+        if L then
+            out.facts[#out.facts + 1] = "Tier " .. def.rung .. " of " .. #L.steps
+                .. (L.steps[def.rung + 1] and (" · next at " .. L.steps[def.rung + 1] .. " " .. L.what) or " · the top tier")
+        end
         if run then
             local minutes = math.floor(((run.stop or 0) - (run.start or 0)) / 60 + 0.5)
             if minutes > 0 then out.facts[#out.facts + 1] = minutes .. " minutes" .. ((run.kills or 0) > 0 and (" · " .. run.kills .. (run.kills == 1 and " boss" or " bosses")) or "") end

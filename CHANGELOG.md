@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.44.26
+
+- **Hyjal Summit has its own steps** (white / green / blue / purple / orange): damage 600k/1.2M/1.8M/2.4M/3.5M; healing 500k/1M/1.6M/2.1M/3.2M; damage taken 400k/800k/1.3M/1.8M/2.7M; Windfury 10k/25k/50k/100k/160k; interrupts 5/12/25/40/60; cleanses 10/15/30/50/80; purges 10/25/60/120/200; totems 40/90/150/220/300; consumables 3/7/12/18/30.
+- **Class card raid steps** spread out: Second Helping 75k/170k/300k/450k/700k; Shadow Dividends 25k/60k/110k/170k/265k; Bear Necessities 20k/50k/85k/125k/200k; House Special (20-man) 20k/50k/85k/130k/200k; Indoor Voice 4k/9k/16k/24k/40k; Walk It Off 750/1,750/3,000/4,500/7,000 (now has a Legendary).
+- **Cleanses** everywhere else: 10/15/30/50/80 (was 10/15/40/75/125).
+- Shared copies of measured cards are re-rated from their number too.
+- **Totem Keeper back** lists up to six totems (was three). **Kill and pull cards** show their tier and the next step on the back.
+
 ## 0.44.25
 
 - **Raid marks for class cards** (user, 2026-12-16): Legendary in a raid is Second Helping 700,000; Shadow Dividends 265,000; Bear Necessities 200,000; House Special (20-man) 200,000; Indoor Voice 40,000. Every other class card with steps stops at Epic in raids until there is a real raid number for it. Dungeons unchanged.

@@ -144,7 +144,7 @@ TS.TEST_THRESHOLDS = {
     tank     = { 100000, 400000, 900000, 1800000, 3000000, scale = true },
     windfury = { 20000, 75000, 200000, 450000, 800000, scale = true },
     kicks    = { 10, 15, 35, 65, 110 },
-    dispels  = { 10, 15, 40, 75, 125 },
+    dispels  = { 10, 15, 30, 50, 80 },        -- (0.44.26) was 10/15/40/75/125
     purge    = { 10, 15, 40, 75, 125 },
     totems   = { 25, 75, 125, 200, 300 },    -- counted per run, not per minute
     pharmacy = { 3, 5, 10, 20, 30 },         -- potions, healthstones, bandages used in combat (not food or drink)
@@ -203,6 +203,18 @@ end
 --   * a /ts threshold override still wins everywhere; a Mage's interrupt steps hold except in a raid with its own.
 -- Reputation runs get nothing special (user's call).
 TS.RAID_STEPS = {
+    -- (0.44.26) Hyjal Summit (user, Dec 16): evenly spaced; the best of the first night lands Rare or Epic, not Legendary
+    hyjal = {
+        damage   = { 600000, 1200000, 1800000, 2400000, 3500000 },
+        healing  = { 500000, 1000000, 1600000, 2100000, 3200000 },
+        tank     = { 400000, 800000, 1300000, 1800000, 2700000 },
+        windfury = { 10000, 25000, 50000, 100000, 160000 },
+        kicks    = { 5, 12, 25, 40, 60 },
+        dispels  = { 10, 15, 30, 50, 80 },
+        purge    = { 10, 25, 60, 120, 200 },
+        totems   = { 40, 90, 150, 220, 300 },
+        pharmacy = { 3, 7, 12, 18, 30 },
+    },
     onyxia = {
         damage   = { 600000, 850000, 1150000, 1400000, 2250000 },
         healing  = { 275000, 400000, 575000, 700000, 1200000 },
@@ -223,7 +235,7 @@ TS.RAID_STEPS = {
         pharmacy = { 5, 7, 8, 12, 28 },
     },
 }
-TS.RAID_MATCH = { { key = "onyxia", match = "onyxia" }, { key = "barrow", match = "barrow deeps" } }
+TS.RAID_MATCH = { { key = "hyjal", match = "hyjal" }, { key = "onyxia", match = "onyxia" }, { key = "barrow", match = "barrow deeps" } }
 TS.DUNGEON_TABLE_MAX = 55
 TS.DUNGEON_BRACKETS = {
     { lo = 1, hi = 26, damage = { 25000, 55000, 75000, 95000 }, healing = { 15000, 25000, 35000, 45000 }, tank = { 20000, 25000, 30000, 40000 } },
@@ -372,7 +384,8 @@ function TS:ShownQ(c, holder)
     local q = c.q or (def and def.quality) or 1
     -- (0.44.25) class cards a holder shares (House Special copies) are re-rated too
     local cd = TS.ClassCardDef and TS.ClassCardDef(c.c)
-    if c.uv or (c.sh and not cd) then return q end
+    -- (0.44.26) shared copies of measured cards are re-rated from their number too
+    if c.uv then return q end
     local v = tonumber(c.v) or TS.StatNumber(c)
     if not v then return q end
     -- a class card: its own flat steps (the fallback ladder when that is what it was judged on)
@@ -710,7 +723,7 @@ function TS:ComputeAwardsInScope(run)
             for t, n in pairs(m.stats.totemBy or {}) do parts[#parts + 1] = { t:gsub(" Totem$", ""), n } end
             table.sort(parts, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
             local list = {}
-            for i = 1, math.min(3, #parts) do list[i] = parts[i][1] .. " " .. parts[i][2] end
+            for i = 1, math.min(6, #parts) do list[i] = parts[i][1] .. " " .. parts[i][2] end
             local c = add("totems", name, m.stats.totems .. " totems: " .. table.concat(list, ", "))
             if c then c.v = m.stats.totems end
         end

@@ -224,13 +224,20 @@ for _, d in ipairs(D) do
 end
 TS.CLASS_CARD_DEFS = BY_ID
 function TS.ClassCardDef(id) return BY_ID[id] end
--- (0.44.25) raid steps for class cards (user, Dec 16). Legendary marks from a real Hyjal night, about 1.5 times the
--- best result. A class card with no real raid number stops at Epic in raids.
-local RAID_MARK = { ["Second Helping"] = 700000, ["Shadow Dividends"] = 265000, ["Bear Necessities"] = 200000,
-    ["Indoor Voice"] = 40000, k_housespecial20 = 200000 }
+-- (0.44.26) raid ladders for class cards (user, Dec 16): evenly spaced, from a real Hyjal night; that night's best
+-- lands Epic and Legendary is about 1.5 times it. A class card with no real raid number stops at Epic in raids.
+local RAID_LADDER = {
+    ["Second Helping"]   = { 75000, 170000, 300000, 450000, 700000 },
+    ["Shadow Dividends"] = { 25000, 60000, 110000, 170000, 265000 },
+    ["Bear Necessities"] = { 20000, 50000, 85000, 125000, 200000 },
+    ["Indoor Voice"]     = { 4000, 9000, 16000, 24000, 40000 },
+    ["Walk It Off"]      = { 750, 1750, 3000, 4500, 7000 },
+    k_housespecial20     = { 20000, 50000, 85000, 130000, 200000 },
+}
 for _, d in ipairs(D) do
     if d.steps and not d.fixed then
-        d.raidSteps = { d.steps[1], d.steps[2], d.steps[3], d.steps[4], RAID_MARK[d.id] or RAID_MARK[d.title] }
+        local own = RAID_LADDER[d.id] or RAID_LADDER[d.title]
+        d.raidSteps = own and { own[1], own[2], own[3], own[4], own[5] } or { d.steps[1], d.steps[2], d.steps[3], d.steps[4] }
     end
 end
 -- the cast-count fallback in a raid stops at Epic too
