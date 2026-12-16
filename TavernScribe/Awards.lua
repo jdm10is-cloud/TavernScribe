@@ -203,17 +203,18 @@ end
 --   * a /ts threshold override still wins everywhere; a Mage's interrupt steps hold except in a raid with its own.
 -- Reputation runs get nothing special (user's call).
 TS.RAID_STEPS = {
-    -- (0.44.26) Hyjal Summit (user, Dec 16): evenly spaced; the best of the first night lands Rare or Epic, not Legendary
+    -- (0.44.28) Hyjal Summit (user, Dec 16): an entry raid, week 2, undergeared, not fully cleared, so the best so far
+    -- (2.55M damage, 2.31M healing, 1.94M taken, 19 potions) lands Rare; Epic and Legendary wait for better gear
     hyjal = {
-        damage   = { 600000, 1200000, 1800000, 2400000, 3500000 },
-        healing  = { 500000, 1000000, 1600000, 2100000, 3200000 },
-        tank     = { 400000, 800000, 1300000, 1800000, 2700000 },
+        damage   = { 700000, 1400000, 2200000, 3200000, 4500000 },
+        healing  = { 600000, 1200000, 2000000, 2900000, 4000000 },
+        tank     = { 500000, 1000000, 1700000, 2500000, 3500000 },
         windfury = { 10000, 25000, 50000, 100000, 160000 },
         kicks    = { 5, 12, 25, 40, 60 },
         dispels  = { 10, 15, 30, 50, 80 },
         purge    = { 10, 25, 60, 120, 200 },
         totems   = { 40, 90, 150, 220, 300 },
-        pharmacy = { 3, 7, 12, 18, 30 },
+        pharmacy = { 4, 9, 16, 26, 40 },
     },
     onyxia = {
         damage   = { 600000, 850000, 1150000, 1400000, 2250000 },
@@ -300,6 +301,22 @@ function TS:RaidWindfuryFix()
     return fixed
 end
 TS:RegisterEvent("PLAYER_LOGIN", function(self) TS.Safe("wffix", self.RaidWindfuryFix, self) end)
+-- (0.44.28) once: custom steps saved with /ts threshold beat every built-in table, so they are set aside
+-- (kept in thresholdsOld); /ts threshold works as before afterwards
+function TS:ResetOwnSteps()
+    local db = self.db
+    if not db or db.stepsReset then return nil end
+    db.stepsReset = true
+    local names = {}
+    for card in pairs(db.thresholds or {}) do names[#names + 1] = card end
+    table.sort(names)
+    if #names > 0 then
+        db.thresholdsOld, db.thresholds = db.thresholds, nil
+        TS.Print("Your own card steps (" .. table.concat(names, ", ") .. ") were overriding the built-in ones and have been reset.")
+    end
+    return #names
+end
+TS:RegisterEvent("PLAYER_LOGIN", function(self) TS.Safe("stepsreset", self.ResetOwnSteps, self) end)
 TS.RAID_MATCH = { { key = "hyjal", match = "hyjal" }, { key = "onyxia", match = "onyxia" }, { key = "barrow", match = "barrow deeps" } }
 TS.DUNGEON_TABLE_MAX = 55
 TS.DUNGEON_BRACKETS = {
@@ -450,7 +467,7 @@ function TS:ShownQ(c, holder)
     -- (0.44.25) class cards a holder shares (House Special copies) are re-rated too
     local cd = TS.ClassCardDef and TS.ClassCardDef(c.c)
     -- (0.44.26) shared copies of measured cards are re-rated from their number too
-    if c.uv then return q end
+    if c.uv and cd then return q end
     local v = tonumber(c.v) or TS.StatNumber(c)
     if not v then return q end
     -- a class card: its own flat steps (the fallback ladder when that is what it was judged on)
@@ -482,7 +499,10 @@ function TS:ShownQ(c, holder)
         for x in wfs:gmatch("%d+") do n = n + 1; if v >= tonumber(x) then now = n end end
         return math.max(1, now)
     end
-    if not TS.TEST_THRESHOLDS[c.c] or self.db.settings.testThresholds == false then return q end
+    if not TS.TEST_THRESHOLDS[c.c] then return q end
+    -- (0.44.28) an unverified award, or the experimental rarity switched off: the saved rarity, but never above
+    -- what the card's own number reaches (another player's older add-on may have saved it higher)
+    local capped = c.uv or self.db.settings.testThresholds == false
     holder = holder ~= "group" and (holder or c.who) or nil
     local run = c.r and self.db and self.db.runs and self.db.runs[c.r]
     local class
@@ -494,11 +514,14 @@ function TS:ShownQ(c, holder)
     -- (0.44.24) read against the run's own raid or dungeon table (the run, else the tag the award saved)
     local level = (holder and self:CardLevel(c, holder)) or 60
     local tag = type(c.tv) == "string" and c.tv:match(" (raid:%a+)") or (type(c.tv) == "string" and c.tv:match(" (dng[%d%-:]*)"))
-    local steps, mode = self:RunSteps(c.c, class, run, level, tag)
+    -- (0.44.28) a run not saved here (a shared card): the raid the card names picks the table
+    local as = run or (c.dn and TS.RunRaidKey({ dungeon = c.dn }) and { dungeon = c.dn, itype = "raid" }) or nil
+    local steps, mode = self:RunSteps(c.c, class, as, level, tag)
     if c.c == "kicks" and not class and mode ~= "raid" then return q end
     if not steps then return q end
-    local now = TS.RarityRun(c.c, v, steps, level, mode)
-    return math.max(1, now)
+    local now = math.max(1, TS.RarityRun(c.c, v, steps, level, mode))
+    if capped then return math.min(q, now) end
+    return now
 end
 -- a "New Tier" badge only holds while the card still shows the rarity it was celebrated at
 function TS:ShownMark(c, holder, mk)

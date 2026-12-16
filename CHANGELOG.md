@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.44.28
+
+- **Hyjal Summit is harder** (white / green / blue / purple / orange): damage 700k/1.4M/2.2M/3.2M/4.5M; healing 600k/1.2M/2M/2.9M/4M; damage taken 500k/1M/1.7M/2.5M/3.5M; potions and bandages 4/9/16/26/40.
+- A damage, healing, tank or count card never shows higher than its own number reaches, including unverified awards, shared cards and with experimental rarity off.
+- Custom steps saved with `/ts threshold` are reset once (a copy is kept) and you are told in chat.
+
 ## 0.44.27
 
 - One rule for every class card: the five rarities sit at 10%, 25%, 42%, 65% and 100% of the Legendary number. Every card can now reach Legendary in a raid.

@@ -4,6 +4,8 @@ Read this first in every new thread. Keep it short: overwrite it with each relea
 lasting rules in TavernScribe/DESIGN.md).
 
 ## Current state (2026-12-16)
+
+**0.44.28 (2026-12-16):** Hyjal general steps raised so the best so far shows Rare; measured cards never show above their number; saved `/ts threshold` steps reset once. Cause of the orange general cards on the user's screen was not reproduced under default settings (user's 23:54 meters check was 0.44.24; open: confirm in game which version shows and whether the reset message appears).
 - **Release:** 0.44.27, committed on `main` (with 0.44.26); 0.44.25 is tagged and pushed. The user tags and pushes by hand.
 - **0.44.27:** one five-step shape for every class card (10/25/42/65/100% of Legendary), raid marks from the Dec 15
   meters paste, scaling by level and raid size, one raid-wide Windfury card (+ one-time fix for saved raids).
