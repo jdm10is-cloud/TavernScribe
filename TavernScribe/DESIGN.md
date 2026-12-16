@@ -273,6 +273,11 @@ Class, specialization, hybrid identity (only when the run shows both sides), rac
 lore), actual role, unique accomplishments, reputation and shared history. Positive and negative portraits get
 equal creative attention; a negative portrait uses the class fantasy against the conduct, never a claimed motive.
 
+## Raid class cards, raid tales, unfinished runs (0.44.25)
+- Class cards in a raid: Legendary only at a mark taken from a real raid number (about 1.5 times the best); without one, Epic is the cap.
+- Raid tales name bosses and loot from the record. A night that stops before the last boss is told as progress, unless the player chose the lost battle.
+- Unfinished-run popup: at once after leaving the group, after two minutes outside otherwise; never in combat.
+
 ## Backlog
 - Testimony in tales: attributed as one person's view, kept apart from recorded evidence and narrator
   interpretation. Private journal entries never.

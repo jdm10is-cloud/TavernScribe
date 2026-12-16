@@ -217,11 +217,11 @@ local function build(p)
 end
 
 -- the order of a family's awards in its history
-local function sortCopies(copies, how)
+local function sortCopies(copies, how, name)
     local list = {}
     for i, c in ipairs(copies) do list[i] = c end
     table.sort(list, function(a, b)
-        if how == "rarity" and (a.q or 1) ~= (b.q or 1) then return (a.q or 1) > (b.q or 1) end
+        if how == "rarity" and TS:ShownQ(a, name) ~= TS:ShownQ(b, name) then return TS:ShownQ(a, name) > TS:ShownQ(b, name) end
         if how == "result" then
             local va, vb = TS.StatNumber(a) or -1, TS.StatNumber(b) or -1
             if va ~= vb then return va > vb end
@@ -274,7 +274,7 @@ local function showHistory(p, g, name, pl)
     local how = prefs().sort
     for _, b in ipairs(hist.sorts) do b:SetText((b.key == how and "> " or "") .. (b.key == "date" and "Date" or b.key == "rarity" and "Rarity" or "Result")) end
     -- every award, a row each: rarity, dungeon, date, result, and what made it notable; click one to see that card
-    local list = sortCopies(g.copies, how)
+    local list = sortCopies(g.copies, how, name)
     for i, c in ipairs(list) do
         local r = hist.rows[i]
         if not r then
@@ -366,7 +366,7 @@ local function refresh(p)
         table.sort(g.copies, function(a, b) return (a.d or 0) > (b.d or 0) end)
     end
     table.sort(order, function(a, b)
-        local qa, qb = a.best.q or 1, b.best.q or 1
+        local qa, qb = TS:ShownQ(a.best, name), TS:ShownQ(b.best, name)
         if qa ~= qb then return qa > qb end
         return (a.copies[1].d or 0) > (b.copies[1].d or 0)
     end)

@@ -148,18 +148,11 @@ function TS:CardBack(card, holder)
         if d.fn == "healthstone" then
             -- (0.44.23) one shared card for the group's warlocks, by group size: the group's total, never proof
             if card.by then out.facts[#out.facts + 1] = card.by end
-            out.facts[#out.facts + 1] = "Healing from every Healthstone the group used: not proof they made them all"
             local uses = 0
             for _, om in pairs(run and run.members or {}) do
                 for sn, x in pairs(om.stats and om.stats.consumBy or {}) do if type(x) == "number" and sn:find("Healthstone", 1, true) then uses = uses + x end end
             end
             if uses > 0 then out.facts[#out.facts + 1] = uses .. (uses == 1 and " Healthstone used" or " Healthstones used") end
-            if run and TS.HouseSpecialSize then
-                local _, n = TS.HouseSpecialSize(run)
-                out.facts[#out.facts + 1] = (d.size or 5) .. "-man card: " .. n .. (n == 1 and " person" or " people") .. " in the group"
-            end
-            -- (the front's " · group total" is said above already)
-            out.unit = (out.unit or ""):gsub(" · group total$", "")
         elseif list and match then
             local whole = s[heal and "healSpells" or "dmgSpells"] or s[heal and "healBy" or "dmgBy"]
             -- the meter's fights: the biggest single fight, and how many fights it showed up in

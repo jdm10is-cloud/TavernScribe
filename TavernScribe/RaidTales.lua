@@ -102,7 +102,9 @@ function TS:RaidTaleFacts(plan, raid)
         if type(l.link) == "string" and l.link:find("Head of Onyxia", 1, true) and plan.members[l.who or ""] then f.headBy = l.who end
     end
     -- outcome
-    if f.kills == 0 then f.outcome = (f.wipes > 0) and "wipe" or nil
+    f.defeat = run.conclusion == "defeat"
+    if f.defeat then f.outcome = (f.kills == 0) and "wipe" or "partial"
+    elseif f.kills == 0 then f.outcome = (f.wipes > 0) and "wipe" or nil
     elseif plan.finished == false or f.endedOnWipe then f.outcome = "partial"
     elseif f.wipes > 0 then f.outcome = "recovered"
     else f.outcome = "clean" end
@@ -276,6 +278,11 @@ function S.H1.write(f, rn)
         p[#p + 1] = Q((rn.taviPromise and "I said I'd go first. I did. " or "") .. "The mountain didn't tell me. The raid trusted me anyway. That's the part I can't stop thinking about.")
         return p, { taviPromise = false }
     end
+    if f.outcome == "partial" and not f.defeat and f.kills > 0 then
+        p[#p + 1] = Q(cap(num(f.kills)) .. " fell on the path I picked. We aren't at the top yet. Ask me how far we are and I can point to it now.")
+        p[#p + 1] = Q("I'm going first next time. I've already asked.")
+        return p, { taviPromise = true }
+    end
     local b = f.wipeBoss or f.standing
     p[#p + 1] = Q((b and ("We hit " .. b.name .. ", and it turned us back " .. times(math.max(1, b.wipes or 1)) .. ". ") or "We didn't get as far as I promised. ")
         .. "Nobody blamed me, which was worse.")
@@ -289,7 +296,11 @@ S.H2 = { raid = "hyjal", faction = "Horde", title = "The Old Soldier's Toast",
 function S.H2.write(f, rn)
     local p = {}
     local saviour = f.healer or f.tank
-    if f.outcome == "wipe" or f.outcome == "partial" then
+    if f.outcome == "partial" and not f.defeat and f.kills > 0 then
+        p[#p + 1] = Q("Sit. You've earned the good stool.")
+        p[#p + 1] = Q("I've fought up this mountain before. Nobody takes it in one breath. " .. cap(num(f.kills)) .. " down is ground you hold.")
+        p[#p + 1] = Q("To " .. (saviour and (first(saviour) .. ", who kept us on our feet") or "the ones who held") .. ". Higher next time. Lok'tar.")
+    elseif f.outcome == "wipe" or f.outcome == "partial" then
         p[#p + 1] = Q("No trophy tonight. Sit down anyway.")
         local b = f.standing or f.wipeBoss
         p[#p + 1] = Q("I've lost on this mountain before. The ones who came back learned something."
@@ -520,6 +531,63 @@ function TS:RaidTale(plan)
 end
 
 ------------------------------------------------------------------------
+-- (0.44.25) what the company did, added after the scene: the bosses downed and the loot, from the record only
+------------------------------------------------------------------------
+local TALLY = {
+    "By closing time the tavern slate had it in wet chalk, each name struck through: %s.",
+    "Someone scratched the names into the table with a belt knife while the stew went cold: %s.",
+    "The names went round the hearth with the second jug, in the order they fell: %s.",
+    "Smoke hung low in the common room as the roll was called over the clatter of mugs: %s.",
+}
+local SPOILS = {
+    "Out of the packs, still smelling of the fight, came %s.",
+    "Leather straps creaked open on the tabletop, and there lay %s.",
+    "The candle guttered while they passed round %s.",
+}
+local ONWARD = {
+    "The rest of the mountain can wait. This much of it is won, and the company knows the way there.",
+    "There is more road above. The next climb starts with these names already behind it.",
+    "Boots dried by the fire, and the talk was all of how far they might get next time.",
+}
+local BEATEN = {
+    "No toast was raised to the end of it. The company was beaten, and the fire had burned to red ash before anyone said so.",
+    "This one belongs to the other side. They drank in silence, with grit still between their teeth.",
+    "The tale ends in defeat. Wet cloaks steamed by the door, and nobody asked to hear it twice.",
+}
+local function short(t)
+    local o = {}
+    for i, n in ipairs(t) do o[i] = tostring(n):gsub(",.*$", "") end
+    return o
+end
+local function listing(t)
+    if #t <= 1 then return t[1] end
+    return table.concat(t, ", ", 1, #t - 1) .. " and " .. t[#t]
+end
+-- the same pick on every computer: from the run id
+local function pickFor(pool, run, salt)
+    local h = salt
+    for ch in tostring(run.id):gmatch(".") do h = (h * 31 + ch:byte()) % 100003 end
+    return pool[h % #pool + 1]
+end
+local function epic(link) return link:find("a335ee", 1, true) or link:find("IQ4", 1, true) end
+function TS:RaidTally(plan, f)
+    local out = {}
+    if f.kills == 0 or #f.killed == 0 then return out end
+    out[#out + 1] = pickFor(TALLY, plan.run, 1):format(listing(short(f.killed)))
+    local loot = {}
+    for _, pass in ipairs({ true, false }) do
+        for _, l in ipairs(plan.run.loot or {}) do
+            if #loot < 3 and type(l.link) == "string" and plan.members[l.who or ""] and (not not epic(l.link)) == pass then
+                loot[#loot + 1] = l.link .. " for " .. first(l.who)
+            end
+        end
+    end
+    if #loot > 0 then out[#out + 1] = pickFor(SPOILS, plan.run, 2):format(listing(loot)) end
+    if f.outcome == "partial" and not f.defeat then out[#out + 1] = pickFor(ONWARD, plan.run, 3) end
+    return out
+end
+
+------------------------------------------------------------------------
 -- Into the normal telling: the composer writes a raid's tale from its scene
 ------------------------------------------------------------------------
 local compose = Plan.Compose
@@ -535,8 +603,15 @@ function Plan:Compose()
             observed = string.format("count %d, kills %d, wipes %d, deaths %d, left %d%s%s", f.count, f.kills, f.wipes, f.deaths, f.left,
                 f.entrance and (", entrance " .. f.entrance) or "", f.headBy and ", head looted" or ""),
             lore = "narrator, dialogue and history are TavernScribe's own (invented); history is the narrator's memory only" }
-        return t.paras
+        local paras = {}
+        for _, x in ipairs(t.paras) do paras[#paras + 1] = x end
+        local okT, more = pcall(TS.RaidTally, TS, self, f)
+        if okT then for _, x in ipairs(more) do paras[#paras + 1] = x end end
+        if f.defeat then paras[#paras + 1] = pickFor(BEATEN, self.run, 4) end
+        return paras
     end
     if not ok and TS.CaptureError then TS.CaptureError("raidtale", t) end
-    return compose(self)
+    local paras = compose(self)
+    if paras and self.run.conclusion == "defeat" then paras[#paras + 1] = pickFor(BEATEN, self.run, 4) end
+    return paras
 end

@@ -292,7 +292,7 @@ function TS:Impression(name)
         local def = TS.CARDS[c.c]
         if def and not c.sh and (not best or TS:ShownQ(c, name) > TS:ShownQ(best, name)) then best = c end
     end
-    if best and (best.q or 1) >= 2 and #out < 5 then
+    if best and TS:ShownQ(best, name) >= 2 and #out < 5 then
         local def = TS.CARDS[best.c]
         out[#out + 1] = "Their finest recorded deed: " .. TS:CardTitle(def, p.class) .. "."
     end
@@ -446,9 +446,9 @@ function TS:Background(name)
     local best
     for _, cd in ipairs(TS:VisibleCards(p.cards, name)) do
         local def = TS.CARDS[cd.c]
-        if def and not cd.sh and (not best or (cd.q or def.quality or 1) > (best.q or 1)) then best = cd end
+        if def and not cd.sh and (not best or TS:ShownQ(cd, name) > TS:ShownQ(best, name)) then best = cd end
     end
-    if best and (best.q or 1) >= 2 then out[#out + 1] = "Best remembered for " .. TS:CardTitle(TS.CARDS[best.c], p.class) .. "." end
+    if best and TS:ShownQ(best, name) >= 2 then out[#out + 1] = "Best remembered for " .. TS:CardTitle(TS.CARDS[best.c], p.class) .. "." end
     if #out == 0 then return "A guildmate the record knows little about yet." end
     return table.concat(out, " ")
 end
@@ -461,7 +461,7 @@ function TS:DeedCards(name, max)
     for i, cd in ipairs(self:VisibleCards(p and p.cards, name)) do
         local def = TS.CARDS[cd.c]
         if def then
-            local q = cd.q or def.quality or 1
+            local q = self:ShownQ(cd, name)
             local cur = best[cd.c]
             if not cur then
                 best[cd.c] = { card = cd, q = q, i = i }; order[#order + 1] = cd.c

@@ -478,6 +478,7 @@ function Plan:gather()
     -- outcome
     self.kills = run.kills or 0
     self.finished = TS:RunFinished(run)
+    if run.conclusion == "defeat" then self.finished = false end
     self.partial = self.kills > 0 and self.finished == false
     self.wipes = 0
     self.killed = {}

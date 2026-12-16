@@ -402,7 +402,10 @@ function TS:AskTaleUntold()
     self.untoldPending = nil
     if not StaticPopupDialogs then return end
     StaticPopupDialogs.TAVERNSCRIBE_UNTOLD = {
-        text = "A Tale Yet Untold\n\nThe company has left %s unfinished. How does this tale end?",
+        text = "A Tale Yet Untold\n\nThe company has left %s unfinished. How does this tale end?\n\n"
+            .. "|cffffd100Our Work Here Is Done|r\nThe run is over. Write the tale.\n\n"
+            .. "|cffffd100The Road Awaits|r\nWe're going back. Hold the tale for now.\n\n"
+            .. "|cffffd100Not Every Tale Ends in Victory|r\nWe're beaten. Write it as a lost battle.",
         button1 = "Our Work Here Is Done", button2 = "The Road Awaits", button3 = "Not Every Tale Ends in Victory",
         OnAccept = function() TS:ConcludeTale("done") end,
         OnCancel = function() end, -- the road awaits: the tale stays paused

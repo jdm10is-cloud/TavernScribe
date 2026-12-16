@@ -556,7 +556,7 @@ local function renderProfile(p, name, pl, w)
         local x = 0
         for i, cd in ipairs(deeds) do
             local def = TS.CARDS[cd.c]
-            local q = TS.QUALITY[cd.q or def.quality] or TS.QUALITY[1]
+            local q = TS.QUALITY[TS:ShownQ(cd, name)] or TS.QUALITY[1]
             local label = q.hex .. TS:CardTitle(def, pl.class) .. "|r" .. (i < #deeds and "," or "")
             local b, tw = addLink(p, label, x, y, nil, function() TS:ShowAdventurerCard(name, cd) end, function()
                 GameTooltip:SetText(q.hex .. TS:CardTitle(def, pl.class) .. "|r")

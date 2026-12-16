@@ -139,6 +139,8 @@ P.finalBoss = {
     ["Upper Blackrock Spire"] = { "Drakkisath" }, ["Blackrock Spire"] = { "Wyrmthalak", "Drakkisath" },
     ["Dire Maul"] = { "Gordok", "Tortheldrin", "Alzzin" }, ["Scholomance"] = { "Gandling" },
     ["Stratholme"] = { "Rivendare", "Balnazzar" },
+    -- (0.44.25) raids: the last boss on Warcraft Logs' list
+    ["Hyjal Summit"] = { "The Wild King" }, ["Barrow Deeps"] = { "Umbrinoth" }, ["Onyxia's Lair"] = { "Onyxia" },
 }
 -- Left partway: some bosses fell, the last one didn't
 P.partial = {

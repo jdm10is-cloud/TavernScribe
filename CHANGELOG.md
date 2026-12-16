@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.44.25
+
+- **Raid marks for class cards** (user, 2026-12-16): Legendary in a raid is Second Helping 700,000; Shadow Dividends 265,000; Bear Necessities 200,000; House Special (20-man) 200,000; Indoor Voice 40,000. Every other class card with steps stops at Epic in raids until there is a real raid number for it. Dungeons unchanged.
+- **Cards already held** show their rarity under these marks, including shared House Special copies. Saved awards are not rewritten. Card lists and sorting now use the same shown rarity.
+- **Raid tales** name the bosses downed and up to three pieces of loot. Hyjal Summit and Barrow Deeps now have a last boss (The Wild King, Umbrinoth, from Warcraft Logs' encounter list), so a night that stops short is told as ground won. Applies to tales written from now on.
+- **A Tale Yet Untold** shows a few seconds after you leave the group, or after two minutes outside if still in it (it waited 30 minutes before). Each button has a description, and "Not Every Tale Ends in Victory" writes a lost battle.
+- **House Special back:** the "not proof" line and the group-size line are gone.
+
+## 0.44.24
+
+- Card steps now depend on the kind of run (user's call, 2026-12-15, from MausBot's Warcraft Logs pull of 93 Onyxia, 38 Barrow Deeps and 150 dungeon runs). Provisional: to be checked against real play.
+- **Onyxia's Lair** (white / green / blue / purple / orange): damage 600k/850k/1.15M/1.4M/2.25M; healing 275k/400k/575k/700k/1.2M; damage taken 400k/575k/800k/1.1M/2M; Windfury 150k/200k/280k/325k/550k; totems 35/45/65/80/150; consumables 2/3/4/6/10. Interrupts, cleanses and purges keep the general steps.
+- **Barrow Deeps:** damage 1.7M/2.2M/2.45M/2.65M/3.6M; healing 1.4M/1.7M/2M/2.45M/3M; damage taken 1.05M/1.25M/1.55M/1.8M/2.5M; Windfury 245k/400k/475k/525k/825k; interrupts 8/11/14/20/25; cleanses 35/50/85/110/160; purges 8/11/13/15/18; totems 80/110/135/170/240; consumables 5/7/8/12/28.
+- In those two raids the "at level 60 a card is at least Uncommon" rule is gone, so Common (white) shows. Hyjal Summit and other raids: unchanged, rule kept.
+- **Dungeons below 56**, by level (white / green / blue / purple, Epic the cap), replacing the level/60 scaling: up to 26 damage 25k/55k/75k/95k, healing 15k/25k/35k/45k, damage taken 20k/25k/30k/40k; 27-38 75k/115k/150k/175k, 30k/40k/55k/75k, 30k/40k/50k/65k; 39-46 110k/130k/170k/225k, 40k/60k/80k/105k, 40k/55k/65k/80k; 47-55 320k/360k/430k/500k, 120k/170k/225k/275k, 110k/155k/200k/225k. Windfury at 39-46: 10k/15k/25k/35k (other levels: scaled as before). Interrupts 3/6/12/20, totems 30/45/65/85, consumables 1/2/3/4, each keeping its old Legendary step (110 / 300 / 30). Levels 56-60: unchanged.
+- A Mage's interrupt steps still apply everywhere except Barrow Deeps, which has its own interrupt table. `/ts threshold` overrides still win everywhere.
+- **Second Helping** in a raid: Legendary at 345,000 Prayer of Mending healing (500/1,500/3,000/6,000/345,000). Dungeons unchanged.
+- Old cards: shown rarity is re-read against their own run's raid or dungeon table (saved awards are never rewritten). A new award also saves which table it used, so it reads right even where its run isn't saved. Reputation runs get nothing special.
+
 ## 0.44.23
 
 - House Special is now one shared card per run for the group's warlocks, in four variants by group size: **House Special (5-man)**, **(10-man)**, **(20-man)** and **(40-man)**. Every warlock in the group gets a copy, marked as shared (like the shamans' shared Windfury card), and it never counts toward one warlock's personal best. This replaces 0.44.22's one-warlock rule; who made the stones is no longer looked for.

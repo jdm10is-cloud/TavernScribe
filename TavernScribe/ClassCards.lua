@@ -108,7 +108,8 @@ local D = {
     { id = "k_openseating", class = "PRIEST", title = "Open Seating", label = "Holy Nova damage and healing", icon = "Spell_Holy_HolyNova", kind = "support",
       both = { "Holy Nova" }, unit = "Holy Nova damage and healing", steps = { 500, 1500, 3000, 6000, 12000 }, quote = "Everyone got something." },
     { id = "k_secondhelp", class = "PRIEST", title = "Second Helping", label = "Prayer of Mending healing", icon = "Spell_Holy_Heal02", kind = "support",
-      heal = { "Prayer of Mending" }, unit = "Prayer of Mending healing", steps = { 500, 1500, 3000, 6000, 12000 }, quote = "There's plenty to go around." },
+      heal = { "Prayer of Mending" }, unit = "Prayer of Mending healing", steps = { 500, 1500, 3000, 6000, 12000 },
+ quote = "There's plenty to go around." },
     { id = "k_afterhours", class = "PRIEST", title = "After Hours", label = "Spirit Tap procs", icon = "Spell_Shadow_Requiem", kind = "glory",
       stat = "spirittap", unit = "Spirit Taps", steps = { 1, 3, 5, 8, 12 }, quote = "The workday had technically ended." },
     { id = "k_closing", class = "PRIEST", title = "Closing Time", label = "Enemies feared by one Psychic Scream, nobody died", icon = "Spell_Shadow_PsychicScream", kind = "glory",
@@ -223,6 +224,31 @@ for _, d in ipairs(D) do
 end
 TS.CLASS_CARD_DEFS = BY_ID
 function TS.ClassCardDef(id) return BY_ID[id] end
+-- (0.44.25) raid steps for class cards (user, Dec 16). Legendary marks from a real Hyjal night, about 1.5 times the
+-- best result. A class card with no real raid number stops at Epic in raids.
+local RAID_MARK = { ["Second Helping"] = 700000, ["Shadow Dividends"] = 265000, ["Bear Necessities"] = 200000,
+    ["Indoor Voice"] = 40000, k_housespecial20 = 200000 }
+for _, d in ipairs(D) do
+    if d.steps and not d.fixed then
+        d.raidSteps = { d.steps[1], d.steps[2], d.steps[3], d.steps[4], RAID_MARK[d.id] or RAID_MARK[d.title] }
+    end
+end
+-- the cast-count fallback in a raid stops at Epic too
+function TS.RaidCap(steps) return { steps[1], steps[2], steps[3], steps[4] } end
+-- (0.44.24) a raid: its instance type says so, or (old runs saved without one) more than 5 were listed
+function TS.ClassRunIsRaid(run)
+    if not run then return false end
+    if TS.RunRaidKey and TS.RunRaidKey(run) then return true end
+    if run.itype then return run.itype == "raid" end
+    local n = 0
+    for _ in pairs(run.members or {}) do n = n + 1 end
+    return n > 5
+end
+-- the steps a class card is judged on in a run: its raid steps in a raid (Second Helping, user Dec 15), else its own
+function TS.ClassStepsFor(d, run)
+    if d.raidSteps and TS.ClassRunIsRaid(run) then return d.raidSteps end
+    return d.steps
+end
 local function classOK(d, class)
     if d.classes then return d.classes[class] == true end
     return d.class == class
@@ -743,7 +769,7 @@ function TS:ClassCardAwards(run, add, meter)
         if meter and run.meter then dmg, heal, pullMax = meterSums(run, name) end
         for _, d in ipairs(D) do
             if classOK(d, class) and not d.group then
-                local v, steps, label, extra, quoteTxt = nil, d.steps, d.unit, nil, nil
+                local v, steps, label, extra, quoteTxt = nil, TS.ClassStepsFor(d, run), d.unit, nil, nil
                 if d.dmg then if dmg then v = sumOf(dmg, d.dmg) end
                 elseif d.heal then
                     if heal then v = sumOf(heal, d.heal) end
@@ -822,6 +848,7 @@ function TS:ClassCardAwards(run, add, meter)
                         label = Q[fam] and ("the " .. fam .. " was let go") or "a demon was let go"
                     end
                 end
+                if steps == d.castSteps and steps and TS.ClassRunIsRaid(run) then steps = TS.RaidCap(steps) end
                 if v and v > 0 then
                     local q
                     if d.fixed then q = d.quality or 1 else q = rarity(v, steps) end
@@ -879,7 +906,7 @@ function TS.HouseSpecialFor(run, fallback)
     if v <= 0 then return nil end
     local size = TS.HouseSpecialSize(run)
     local d = BY_ID[HS_BY_SIZE[size]]
-    local q = rarity(v, d.steps)
+    local q = rarity(v, TS.ClassStepsFor(d, run))
     if q <= 0 then return nil end
     return d, v, q, locks, size
 end
@@ -897,7 +924,7 @@ function TS:HouseSpecialAward(run, add, meter)
     local c = add(d.id, "group", comma(v) .. " Healthstone healing · group total")
     if c then
         c.v, c.q, c.fixedQ = v, q, true
-        c.tv = table.concat(d.steps, "/") .. " class"
+        c.tv = table.concat(TS.ClassStepsFor(d, run), "/") .. " class"
         c.by, c.with = TS.HouseSpecialBy(locks), locks
     end
 end
@@ -950,7 +977,7 @@ function TS:HouseSpecialRework()
             local d, v, q, locks = TS.HouseSpecialFor(run, oldV)
             if d then
                 local c = { c = d.id, who = "group", q = q, st = comma(v) .. " Healthstone healing · group total", v = v, fixedQ = true,
-                    tv = table.concat(d.steps, "/") .. " class", by = TS.HouseSpecialBy(locks), with = locks, r = id }
+                    tv = table.concat(TS.ClassStepsFor(d, run), "/") .. " class", by = TS.HouseSpecialBy(locks), with = locks, r = id }
                 local ln = place and place[1] or "recorded"
                 run[ln] = run[ln] or {}
                 local idx = math.min(place and place[2] or (#run[ln] + 1), #run[ln] + 1)

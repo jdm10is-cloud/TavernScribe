@@ -830,8 +830,9 @@ function TS:PauseRun(reason, at)
     self:WatchPaused()
     -- (0.43.1) A Tale Yet Untold: how does it end? (asked, never in combat; /ts pause pauses without asking)
     -- (0.43.6) not while the grace window is open: the company may be walking back in
+    -- (0.44.25) right away: leaving the group pauses at once, staying in it pauses after two minutes outside
     if reason ~= "manual" and self.AskTaleUntold then
-        C_Timer.After(PAUSE_AUTO + 5, function() if TS.paused == run and not TS.run and not TS.resumeAsking then TS:AskTaleUntold() end end)
+        C_Timer.After(2, function() if TS.paused == run and not TS.run and not TS.resumeAsking then TS:AskTaleUntold() end end)
     end
 end
 
@@ -867,6 +868,8 @@ function TS:ResumeRun()
     run.pauses = run.pauses or {}
     run.pauses[#run.pauses + 1] = { run.pausedAt, TS.now() }
     run.pausedAt, run.pauseReason = nil, nil
+    self.untoldPending = nil
+    if StaticPopup_Hide then StaticPopup_Hide("TAVERNSCRIBE_UNTOLD") end
     if self.MeterResume then self:MeterResume(run) end
     -- wear or repairs while away aren't this tale's: carry on counting from the gear as it is now
     local cur = durability()
