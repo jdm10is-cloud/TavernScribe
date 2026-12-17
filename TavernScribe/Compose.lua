@@ -682,6 +682,7 @@ end
 -- a line for a slot: the narrator's own, else the common library's; nil if neither has one
 function Plan:linesFor(path)
     local own, common = poolOf(self.clib, path), poolOf(TS.COMPOSE.common, path)
+    if self.retellGuard and common then common = self:retellPool(common); if #common == 0 then common = nil end end
     -- the narrator's own lines most of the time; the common ones now and then, so a narrator with one or two lines
     -- for a slot doesn't say the same thing in every tale (ideas and payoffs stay the narrator's own)
     if own and common and not path:find("^idea%.") and not path:find("^payoff%.") and self.r() < 0.3 then self.cfromCommon = true return common end
@@ -941,6 +942,15 @@ local Beat = {}
 
 function Beat.open(self, T, F)
     local a, idea = self.capproach, T.idea
+    -- (0.45.8) a visiting or rival voice begins with how the news reached them
+    if self.retellOver and self.np and type(self.np.open) == "table" and self.np.open[1] then
+        local pool, told = self.np.open, false
+        for _ = 1, math.min(3, #pool) do
+            local line = self:fill(self:pick(pool))
+            if line ~= "" and not line:find("%[%u+%]") and self:appendForeign({ whole = line }, "open.retell") > 0 then told = true break end
+        end
+        self.retellOpenTold = told
+    end
     -- now and then the place first, then what the narrator makes of it (scene before moral)
     if (a == "reflective" or T.key == "place") and self:sceneLine("open") then self:setup("scene") end
     if a == "reflective" then
@@ -1144,6 +1154,7 @@ function Beat.company(self, T, F)
                 if self:reputationLine(p, "rep.judged") then mark(p) end
             else
                 local pool = TS.IDENTITY.CONDUCT[self.narratorKey or ""] or TS.IDENTITY.CONDUCT[self.clibKey or ""] or TS.IDENTITY.CONDUCT.default
+                if self.retellPool then pool = self:retellPool(pool); if #pool == 0 then pool = TS.IDENTITY.CONDUCT.default end end
                 local line = self:fill(self:pick(pool), p.m, { SKILL = self:skillWord(p) })
                 if self:editorOK(line) then self:append(line, "conduct"); mark(p) end
             end
@@ -1642,6 +1653,8 @@ function Beat.close(self, T, F)
     local borrowed = self.clibKey ~= self.narratorKey
     local chance = (borrowed and not self.focusMode and not T.negative and 1) or (stake and not self.focusMode and not T.negative and 0.75)
         or (runTale and F.unfinished and 0.8) or 0
+    -- (0.45.8) a visiting or rival voice judges the run itself, in its own words
+    if self.retellOver and not self.focusMode and not T.negative then chance = 0.85 end
     -- (0.39) a run that took its objective doesn't end on the narrator's "some of them fell; enough to matter?"
     if not F.unfinished and self.verdict == "some" then chance = 0 end
     local useVerdict = self.cset.verdict == nil and self.r() < chance
@@ -1668,11 +1681,16 @@ function Beat.close(self, T, F)
     for _, w in ipairs({ "drink", "drinks", "pour", "round", "supper", "eat", "table", "cup", "ale" }) do
         if last:find("%f[%a]" .. w .. "%f[%A]") then poured = true end
     end
-    if sign and not T.negative and not poured and self.r() < 0.35 then
+    if sign and not T.negative and not poured and self.r() < (self.retellOver and 0.6 or 0.35) then
         local stage = {}
         for _, l in ipairs(sign) do if l:find("^~") or l:find('," said ') then stage[#stage + 1] = l end end
         local line = #stage > 0 and self:pick(stage)
-        if line then self.stage = line end
+        if line then self.stage = line
+        elseif self.retellOver then
+            -- (0.45.8) a retell voice's plain last words close the final passage
+            local plain = self:fill(self:pick(sign))
+            if plain ~= "" and not plain:find("%[%u+%]") and self:appendForeign({ whole = plain }, "sign") > 0 then self.retellSignTold = true end
+        end
     end
 end
 
@@ -1838,10 +1856,12 @@ function Plan:shortVariants(form, key)
     local SV = TS.COMPOSE.shortVoices
     local mine = SV and self.narratorKey and SV[self.narratorKey]
     mine = mine and mine[form] and mine[form][key]
+    if mine and self.retellPool then mine = self:retellPool(mine) end
     if mine and #mine > 0 then return mine, "voice" end
     local own = self.clibKey == self.narratorKey and self.clib and self.clib.short and self.clib.short[form] and self.clib.short[form][key]
     if own and #own > 0 then return own, "lib" end
     local common = TS.COMPOSE.short and TS.COMPOSE.short[form] and TS.COMPOSE.short[form][key]
+    if common and self.retellPool then common = self:retellPool(common) end
     return common or {}, "common"
 end
 local INCIDENT_PERSON = { prepared = "prepared", kicker = "kicker", wind = "wf" }
@@ -1945,6 +1965,8 @@ function Plan:ComposeRaw()
     local C = TS.COMPOSE
     local libKey = C.lib[self.narratorKey] and self.narratorKey or C.voiceLib[self.narrator.voice or ""] or "gryshka"
     self.clib = C.lib[libKey]
+    -- (0.45.8) a rival, unknown-faction or visiting retell reads a copy without the lines that contradict it
+    if self.retellLib then self.clib = self:retellLib(self.clib) end
     self.clibKey = libKey
     self.editor = { kept = 0 }
     self.cparas, self.cpara, self.cset, self.csetups, self.cconcepts = {}, {}, {}, {}, {}

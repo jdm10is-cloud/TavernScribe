@@ -67,7 +67,7 @@ local VOICE_NOTES = {
     farsen = "An earthseer who asks the stone what the company woke.",
     trangul = "A Rog'mar mystic who speaks of omens as much as deeds.",
     dagrosh = "A Riverglades orc with a soldier's short account.",
-    rageroar = "A gatekeeper in Azshara who judges who came back through.",
+    rageroar = "A Timbermaw gatekeeper at Timbermaw Hold who judges who came back through.",
     mccleary = "A marsh talker who tells it the way he heard it.",
     thelwater = "The Stockade's warden, telling it like a report on his own prisoners.",
     timear = "A Dalaran archmage who files the deed among older ones.",
@@ -142,7 +142,13 @@ local function build()
                 local list, at = f.lists.narrator or {}, 1
                 if #list == 0 then return end
                 for i, o in ipairs(list) do if o.value == (choice.narrator or AUTO) then at = i end end
-                local v = list[(at - 1 + by) % #list + 1].value
+                -- (0.45.8) a group's label is skipped
+                local v
+                for k = 1, #list do
+                    local o = list[(at - 1 + by * k) % #list + 1]
+                    if not o.header then v = o.value break end
+                end
+                if not v then return end
                 choice.narrator = (v ~= AUTO) and v or nil
                 if dd.Refresh then dd:Refresh() end
                 f.voiceNote:SetText(voiceNote())

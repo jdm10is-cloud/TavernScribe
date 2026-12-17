@@ -126,7 +126,16 @@ local function menuFrame()
     m.filter:SetPoint("TOPLEFT", MENU_PAD + 4, -MENU_PAD); m.filter:SetPoint("TOPRIGHT", -MENU_PAD, -MENU_PAD)
     m.filter:SetHeight(20)
     m.filter:SetScript("OnEscapePressed", function() m:Hide() end)
-    m.filter:SetScript("OnEnterPressed", function() local first = m.shown[1]; if first then m:Pick(first) end end)
+    -- (0.45.8) Enter takes the highlighted row, else the first choice (a group's label is never one);
+    -- Up and Down move the highlight (the filter box has the keyboard while the list is open)
+    m.filter:SetScript("OnEnterPressed", function()
+        local o = m.cursor and m.shown[m.cursor]
+        if not o or o.header then o = nil; for _, x in ipairs(m.shown) do if not x.header then o = x break end end end
+        if o then m:Pick(o) end
+    end)
+    m.filter:SetScript("OnArrowPressed", function(_, key)
+        if key == "UP" then m:MoveCursor(-1) elseif key == "DOWN" then m:MoveCursor(1) end
+    end)
     -- (0.45.5) the scrollbar is a real control: drag the thumb, or click the track to jump there
     m.bar = CreateFrame("Button", nil, m)
     m.bar:SetWidth(MENU_BAR_W); m.bar:SetFrameLevel(m:GetFrameLevel() + 5)
@@ -177,7 +186,7 @@ local function menuFrame()
         r.text:SetPoint("LEFT", 8, 0); r.text:SetPoint("RIGHT", -6, 0); r.text:SetWordWrap(false)
         r.div = r:CreateTexture(nil, "ARTWORK"); r.div:SetHeight(1)
         r.div:SetPoint("BOTTOMLEFT", 6, 0); r.div:SetPoint("BOTTOMRIGHT", -6, 0)
-        r:SetScript("OnClick", function(self) if self.opt then m:Pick(self.opt) end end)
+        r:SetScript("OnClick", function(self) if self.opt and not self.opt.header then m:Pick(self.opt) end end)
         m.rows[i] = r
     end
     function m:ScrollBy(n)
@@ -185,7 +194,28 @@ local function menuFrame()
         self.offset = math.max(0, math.min(maxOff, (self.offset or 0) + n))
         self:Update()
     end
+    -- (0.45.8) the keyboard highlight: steps over group labels, scrolls to stay in view
+    function m:MoveCursor(by)
+        local n = #self.shown
+        if n == 0 then return end
+        local at = self.cursor
+        if not at then
+            local cur = self.getValue and self.getValue()
+            for i, o in ipairs(self.shown) do if o.value == cur then at = i end end
+        end
+        at = at or (by > 0 and 0 or n + 1)
+        local i = at + by
+        while i >= 1 and i <= n and self.shown[i].header do i = i + by end
+        if i < 1 or i > n then return end
+        self.cursor = i
+        if i <= self.offset then self.offset = i - 1
+        elseif i > self.offset + self.visible then self.offset = i - self.visible end
+        -- (a label just above the first choice comes into view with it)
+        if self.offset > 0 and self.shown[self.offset] and self.shown[self.offset].header and i == self.offset + 1 then self.offset = self.offset - 1 end
+        self:Update()
+    end
     function m:Pick(opt)
+        if opt and opt.header then return end
         local set = self.setValue
         self:Hide()
         if set then set(opt.value) end
@@ -194,8 +224,10 @@ local function menuFrame()
         local q = (self.filterText or ""):lower()
         self.shown = {}
         for _, opt in ipairs(self.opts or {}) do
-            if q == "" or plainText(opt.text):lower():find(q, 1, true) then self.shown[#self.shown + 1] = opt end
+            -- (0.45.8) group labels show only in the unfiltered list
+            if (q == "" or plainText(opt.text):lower():find(q, 1, true)) and not (opt.header and q ~= "") then self.shown[#self.shown + 1] = opt end
         end
+        if self.cursor and (self.cursor > #self.shown or (self.shown[self.cursor] and self.shown[self.cursor].header)) then self.cursor = nil end
         local maxOff = math.max(0, #self.shown - self.visible)
         self.offset = math.max(0, math.min(maxOff, self.offset or 0))
         local a, cur = UI.accentColor or UI.GOLD, self.getValue and self.getValue()
@@ -206,11 +238,20 @@ local function menuFrame()
             r:SetPoint("TOPLEFT", MENU_PAD, -(top + (i - 1) * MENU_ROW_H))
             r:SetPoint("RIGHT", self, "RIGHT", -(MENU_PAD + MENU_BAR_W + 2), 0)
             r.opt = opt or nil
-            if opt then
+            if opt and opt.header then
+                -- a group's label: gold, not a choice
+                r.text:SetText(opt.text)
+                local g = UI.GOLD or a
+                r.text:SetTextColor(g[1], g[2], g[3])
+                r.sel:Hide(); r.hl:SetColorTexture(0, 0, 0, 0)
+                r.div:SetColorTexture(a[1], a[2], a[3], 0.35); r.div:Show()
+                r:Show()
+            elseif opt then
                 r.text:SetText(opt.text)
                 local c = opt.pinned and UI.GOLD or UI.INK
                 r.text:SetTextColor(c[1], c[2], c[3])
-                r.sel:SetColorTexture(a[1], a[2], a[3], 0.22); r.sel:SetShown(opt.value == cur)
+                local isCursor = self.cursor and (i + self.offset) == self.cursor
+                r.sel:SetColorTexture(a[1], a[2], a[3], isCursor and 0.38 or 0.22); r.sel:SetShown(opt.value == cur or isCursor and true or false)
                 r.hl:SetColorTexture(a[1], a[2], a[3], 0.12)
                 local nxt = self.shown[i + self.offset + 1]
                 r.div:SetColorTexture(a[1], a[2], a[3], 0.35)
@@ -267,10 +308,20 @@ function UI.ListMenu(owner, opts, getValue, setValue)
     m.visible = rowsFor(m.useFilter and MENU_FILTER_H or 0)
     if m.useFilter and m.visible < 3 then m.useFilter = false; m.visible = rowsFor(0) end
     if m.visible < 1 then m.owner = nil; return nil end
-    m.filterText = ""
+    m.filterText, m.cursor = "", nil
     m.filter:SetText(""); m.filter:SetShown(m.useFilter)
     local h = 2 * MENU_PAD + (m.useFilter and MENU_FILTER_H or 0) + m.visible * MENU_ROW_H
-    m:SetSize(math.max(owner.GetWidth and owner:GetWidth() or 0, 180), h)
+    -- (0.45.8) wide enough for the longest choice (a name and its place), up to 340
+    local widest, probe = 0, m.rows[1] and m.rows[1].text
+    if probe and probe.GetStringWidth then
+        for _, opt in ipairs(m.opts) do
+            probe:SetText(opt.text or "")
+            widest = math.max(widest, probe:GetStringWidth() or 0)
+        end
+        probe:SetText("")
+    end
+    local need = widest + 8 + 6 + 2 * MENU_PAD + MENU_BAR_W + 4
+    m:SetSize(math.min(340, math.max(owner.GetWidth and owner:GetWidth() or 0, 180, need)), h)
     m.height = h
     m:ClearAllPoints()
     if up then
@@ -296,10 +347,14 @@ function UI.Dropdown(parent, width, options, getValue, setValue, defaultText)
         dd:SetupMenu(function(_, root)
             local opts = options()
             for _, opt in ipairs(opts) do
+                if opt.header then
+                    if root.CreateTitle then root:CreateTitle(opt.text) end
+                else
                 local r = root:CreateRadio(opt.text, function() return getValue() == opt.value end, function() setValue(opt.value) end, opt.value)
                 -- (0.44.6) an option may carry a one-line explanation
                 if opt.tooltip and type(r) == "table" and r.SetTooltip then
                     r:SetTooltip(function(tip) tip:SetText(opt.text); tip:AddLine(opt.tooltip, 1, 1, 1, true) end)
+                end
                 end
             end
             -- safety net if the game's menu ever opens for a long list: cap it and let it scroll
@@ -328,7 +383,8 @@ function UI.Dropdown(parent, width, options, getValue, setValue, defaultText)
     b:SetScript("OnClick", function(self)
         local opts, cur, nextIdx = options(), getValue(), 1
         for i, opt in ipairs(opts) do if opt.value == cur then nextIdx = i % #opts + 1 end end
-        if opts[nextIdx] then setValue(opts[nextIdx].value) end
+        for _ = 1, #opts do if opts[nextIdx] and opts[nextIdx].header then nextIdx = nextIdx % #opts + 1 end end
+        if opts[nextIdx] and not opts[nextIdx].header then setValue(opts[nextIdx].value) end
         self:Refresh()
     end)
     b:Refresh()

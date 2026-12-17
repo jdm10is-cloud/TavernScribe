@@ -62,6 +62,9 @@ function TS:StartRun()
         logOK = false,
     }
     self.run.id = next(self.run.ids)
+    -- (0.45.8) the recording player's faction, for retells told by a rival voice
+    local fac = UnitFactionGroup and UnitFactionGroup("player")
+    if (fac == "Horde" or fac == "Alliance") and not TS.secret(fac) then self.run.faction = fac end
     for _, unit in ipairs(self:GroupUnits()) do self:AddMember(unit) end
     self:StartGear()
     self:Fire("RUN_STARTED", self.run)

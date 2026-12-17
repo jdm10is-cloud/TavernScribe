@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.45.8 (26 narrators for every retell)
+- **Any of 26 narrators can retell any tale.** "Another telling" lists 10 Horde, 10 Alliance and 6 Neutral voices under group labels, sorted by name, followed by "Also of this place" for the dungeon's other voices. Labels can't be picked. Up/Down skip them, Enter picks the highlighted voice, filtering hides the labels, and the list widens to fit the longest name.
+- **The narrator's stance follows the party.** A voice of the party's own faction is an ally. A voice of the other faction is a rival, with its own opening, verdict, casualty, wipe and sign-off lines, plus lines it borrows that are cleared of warmth, "our"/"ours" and faction calls. Neutral voices are never rivals. Outside its home dungeon a voice is visiting: its own visiting lines, with no home bosses, titles or home-dungeon names. In its home dungeon (Thrall in Ragefire, Magni in the Hall of Thanes) it speaks as at home.
+- **When the party's faction isn't known** (saves from 0.45.7 or older where the members disagree or recorded none), nobody is treated as a rival. Faction calls, "our" lines and warm lines are left out.
+- A deathless claim is made only when deaths were recorded. A recorded wipe isn't told twice.
+- Fixes: two of Shaw's borrowed lines that served the Horde are replaced (Neeru's library is unchanged). Nalpak and Cavindra have their own lines for loyalty, resolve, preparation and lending. Rageroar's note names Timbermaw Hold.
+- Automatic tellings and the company's shared tale are unchanged.
+- Saved data: additive only. New runs save `run.faction` (the recording player's faction). Older runs are read as before. No migration.
+
 ## 0.45.7
 - **Bring It Down and Clean Sweep backs show only their own number.** Bring It Down's back lists only the damage per second on bosses (boss-fight damage over the combined boss time); Clean Sweep's lists only the damage per second between bosses (or every fight, when the bosses couldn't be told apart). Each keeps its own comparison with the other damage dealers and its next-tier line. Before, both backs listed both rows plus all fights. Same on tale copies and Collection copies, old copies included when their run is still in the history. Calculations, eligibility and awards are unchanged, and the run's full boss / between-boss numbers are still saved.
 - Saved data: unchanged.

@@ -600,6 +600,8 @@ function Plan:chooseNarrator()
     if want then
         for _, c in ipairs(cands) do if c.key == want then self.narratorKey = c.key end end
         if not self.narratorKey and (want == "gryshka" or want == "allison") then self.narratorKey = want end
+        -- (0.45.8) any of the 26 retell voices, whatever the dungeon or faction
+        if not self.narratorKey and TS.RetellRoster and TS:RetellRoster().set[want] and TS.NARRATORS[want] then self.narratorKey = want end
     end
     local roll = self.narratorKey and 0 or self.r() * total
     -- (0.43.1) a sealed tale's narrator is picked from the run id alone
@@ -615,6 +617,8 @@ function Plan:chooseNarrator()
     self.voice = TS.VOICES[self.narrator.voice] or TS.VOICES.tavern
     self.np = self:profileOf(self.narratorKey)
     self.serious = self.np.serious
+    -- (0.45.8) a voice picked from the retell roster: home or visiting, ally, rival, neutral or unknown
+    if self.applyRetell then self:applyRetell() end
     -- In What Spirit? solemn: no jokes, no slang; light: the lighter lines where a narrator has them
     self.tone = (self.opts and self.opts.tone) or "natural"
     if self.tone == "solemn" then self.serious = true end
@@ -1492,6 +1496,7 @@ end
 
 -- a place reads differently depending on which side you came from: "settingHorde" lines join the pool
 function Plan:withFaction(prof, key)
+    if self.retellAttitude == "unknown" then return prof[key] end
     local extra = prof[key .. (self.faction or "")]
     if not extra then return prof[key] end
     local pool = {}
@@ -2125,6 +2130,7 @@ function Plan:writeActs()
     end
     local function wipeLine()
         if self.wipes > 0 then
+            self.retellWipeTold = true
             return self:fill(self:pick(self:say("wipes", nil, self.voice.wipes)), nil, { N = number(self.wipes), TIMES = times(self.wipes), EVERY = every(self.wipes) })
         end
     end
@@ -2221,9 +2227,11 @@ function Plan:writeDeeds()
     end
     local regularThread = false
     for _, t in ipairs(self.threads) do if (t.key == "regular" or t.key == "risen") then regularThread = true end end
-    if self.deaths == 0 and self.kills > 0 then
+    local statsRecorded = false
+    for _, n in ipairs(self.names) do if next((self.members[n] or {}).stats or {}) then statsRecorded = true end end
+    if self.deaths == 0 and self.kills > 0 and (statsRecorded or not self.retellMode) then
         out[#out + 1] = self:fill(self:pick(self:say("deaths", "none", self.voice.deathsNone)), nil, { })
-    elseif self.deaths > 0 and not regularThread then
+    elseif self.deaths > 0 and not regularThread and not (self.retellOver and self.retellWipeTold) then
         out[#out + 1] = self:fill(self:pick(self:say("deaths", "some", self.voice.deathsSome)), nil, { N = number(self.deaths), TIMES = times(self.deaths), DEATHS = deathsWord(self.deaths), EVERY = every(self.deaths) })
     end
     -- the narrator's aside on the toll, unless their own line about it already said it their way
@@ -3197,16 +3205,30 @@ function TS:TellingOptionsInScope(run)
     plan:chooseThreads()
     plan:significance()
     local o = { narrators = {}, subjects = {}, inspirations = {}, themes = {}, forms = {} }
-    -- every narrator this run could have had
+    -- (0.45.8) the 26 retell voices, grouped Horde, Alliance, Neutral (a group's label is not a choice); then the
+    -- other narrators this run could have had, as before
     local seenN = {}
+    local R = TS:RetellRoster()
+    local function entry(key)
+        local n = TS.NARRATORS[key]
+        if n and not seenN[key] then seenN[key] = true; o.narrators[#o.narrators + 1] = { value = key, text = n.name .. (n.place and (" (" .. n.place .. ")") or "") } end
+    end
+    for _, g in ipairs(TS.RETELL_GROUPS) do
+        if #R.groups[g] > 0 then
+            o.narrators[#o.narrators + 1] = { header = true, value = "header:" .. g, text = g }
+            for _, key in ipairs(R.groups[g]) do entry(key) end
+        end
+    end
+    local more = {}
     for _, c in ipairs(plan.cands or {}) do
         local n = TS.NARRATORS[c.key]
-        if n and not seenN[c.key] then seenN[c.key] = true; o.narrators[#o.narrators + 1] = { value = c.key, text = n.name .. (n.place and (" (" .. n.place .. ")") or "") } end
+        -- (an alias of a roster voice, thrallRFC or magniThanes, is that voice)
+        if n and not seenN[c.key] and not R.set[c.key] and not R.set[n.profile or ""] then more[#more + 1] = c.key end
     end
-    local inn = plan.faction == "Horde" and "gryshka" or "allison"
-    local have = false
-    for _, x in ipairs(o.narrators) do if x.value == inn then have = true end end
-    if not have and TS.NARRATORS[inn] then o.narrators[#o.narrators + 1] = { value = inn, text = TS.NARRATORS[inn].name } end
+    if #more > 0 then
+        o.narrators[#o.narrators + 1] = { header = true, value = "header:place", text = "Also of this place" }
+        for _, key in ipairs(more) do entry(key) end
+    end
     -- whose story: anyone, two people something binds, the company, the fellowship, the place
     for _, n in ipairs(plan.names) do o.subjects[#o.subjects + 1] = { value = "individual:" .. n, text = TS.first(n) } end
     for i, a in ipairs(plan.names) do
