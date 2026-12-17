@@ -428,7 +428,14 @@ function TS:LeftEarly(run, m)
     return true
 end
 
-local function bossMatches(name, key) return name and key and name:find(key, 1, true) ~= nil end
+-- a key may be a list of spellings for one boss (0.45.4: "Blazeroar" or "Zarla"); it still counts as one
+local function bossMatches(name, key)
+    if type(key) == "table" then
+        for _, k in ipairs(key) do if bossMatches(name, k) then return true end end
+        return false
+    end
+    return name and key and name:find(key, 1, true) ~= nil
+end
 
 function Plan:gather()
     local run = self.run

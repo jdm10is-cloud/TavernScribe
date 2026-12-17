@@ -1,10 +1,10 @@
--- TavernScribe: the narrators' own short tellings (0.45.2; 0.45.3 adds Kin'weelay and the seven new voices).
+-- TavernScribe: the narrators' own short tellings (0.45.2; 0.45.3 adds Kin'weelay and the seven new voices;
+-- 0.45.4 replaces Rageroar's first telling of five incidents, voice-batch3-patch.md section E).
 -- Same shape as Data/ComposeShort.lua, keyed by narrator identity (TS.NARRATORS key), never by voice library:
--- a narrator who borrows another's long-form library (Hadrec and Derrington through Neeru's, Allison through
--- Gryshka's) still gets only their own short tellings here. A narrator or incident with no entry keeps the common
--- tellings in ComposeShort.lua. Gates, weights, floors and the standard-tale retry are unchanged (Compose.lua).
--- Text: the 0.45.1 short-form voice audit (voice-audit-short-pass1.md, the three pass2 reports and
--- voice-audit-short-pass3-pending7.md), each block one whole telling; typographic quotes made plain.
+-- a narrator who borrows another's long-form library still gets only their own short tellings here. A narrator
+-- or incident with no entry keeps the common tellings in ComposeShort.lua. Gates, weights, floors and the
+-- standard-tale retry are unchanged (Compose.lua). Text: the 0.45.1 short-form voice audit (pass1, the three
+-- pass2 reports and pass3-pending7), each block one whole telling; typographic quotes made plain.
 local ADDON, TS = ...
 TS.COMPOSE = TS.COMPOSE or {}
 
@@ -1776,48 +1776,48 @@ TS.COMPOSE.shortVoices = {
     rageroar = {  -- voice-audit-short-pass3-pending7.md
         anecdote = {
             comeback = {
-                {
-                    hook = "If my gate came down as often as the company did against [BOSS] in [D], I'd have to stand watch over a pile of planks.",
-                    place = "There's a bent pin in my pocket from a morning I thought I'd got the weight right. Feel where the iron swells.",
-                    act = "[BOSS] put them down [BTIMES]. They took the [NTH] pull with a pretty fair knowledge of what had put them on the ground.",
-                    change = "This time [BOSS] fell. The weight went the other way.",
-                    close = "I'll keep the pin. Sometimes I need a thing in my hand to remind me which way a heavy thing can fall.",
+                {  -- voice-batch3-patch.md section E
+                    hook = "Bring your palms to the resin fire. I can smell Blackmaw on your gear from here, so tell me how your folk went back for [BOSS] in [D].",
+                    place = "After a rain the trail there holds every skid, even where the clay has run over the first print.",
+                    act = "[BOSS] put them down [BTIMES]. They went back on the [NTH] pull with every bruise they had earned on the earlier ones.",
+                    change = "This time [BOSS] fell, and there was a trail home to take.",
+                    close = "I'll pass that word to my kin. When a watcher asks me which attempt mattered, I'll start with the first one.",
                 },
             },
             kicker = {
-                {
-                    hook = "Put your ear near the hinge. That is the sound I used to hear when I missed the chance to stop a thing early. Now tell me about [K] in [D].",
-                    place = "A dab of oil goes a long way before the iron starts complaining.",
-                    act = "[K] interrupted [KN] spells. Put that part before the company's [VICTORIES].",
-                    change = "It is easier to tell what fell than what never got loose in the first place.",
-                    close = "The hinge is quiet now. If you can name the hand that saw to it you have understood the tale.",
+                {  -- voice-batch3-patch.md section E
+                    hook = "At my post a snapped twig will have my claws out before the branch hits the dirt. Start with what [K] did in [D].",
+                    place = "There's one pine root here that lets out a little crack even under a cub's paw. I spend half my watch listening for it.",
+                    act = "[K] interrupted [KN] spells, and the group earned [VICTORIES].",
+                    change = "You can point to the ground where a boss fell. For the interrupter's work, you have to count the things that stopped halfway through a breath.",
+                    close = "That's the part I'll teach the next cub who wants a watcher's place by the root.",
                 },
             },
             prepared = {
-                {
-                    hook = "I nearly asked [X] to leave some weight this side of the gate on the way into [D]. I had a dry shelf for it.",
-                    place = "The shelf is so fresh the pitch still comes off on your fingers.",
-                    act = "[X] used supplies [XN] times. The shelf had nothing to offer the company once it was inside.",
-                    change = "They took [VICTORIES]. Whatever else went into that result, some of it had to be carried across.",
-                    close = "I've kept the shelf for clearing mud off boots. A pack crosses my gate at the wearer's judgment.",
+                {  -- voice-batch3-patch.md section E
+                    hook = "Take the dry path to [D] and there's a stone where I sometimes set my bundle down. I thought of that stone when I heard about [X].",
+                    place = "The smooth side still smells of crushed needles when the sun reaches it, and a heavy pack sits there easy.",
+                    act = "[X] used supplies [XN] times from what they'd carried in.",
+                    change = "The party took [VICTORIES]. I know what it takes to shoulder a bundle again when the trail has already rubbed you sore.",
+                    close = "I'll leave the stone dry. The next traveller can rest there a while before picking up what they'll need.",
                 },
             },
         },
         satire = {
             comeback = {
-                {
-                    hook = "I was going to hang a sign over the gate at [D] saying 'Easy passage past [BOSS].'",
-                    setup = "There was a dry board for it. You could still smell the sap where I'd planed the edge.",
-                    contra = "[BOSS] laid the whole company down [BTIMES]. They brought [BOSS] down on the [NTH] pull. By then the only easy work in the account was writing on the board.",
-                    reverse = "I did hang it. 'Easy passage' is on the side you see after you get back.",
+                {  -- voice-batch3-patch.md section E
+                    hook = "I had a twist of pine to burn for every time your folk thought they had [BOSS] cornered in [D].",
+                    setup = "Dry resin spits when it catches. I set the twists far enough from my fur that I could sit there and enjoy the smell.",
+                    contra = "[BOSS] laid them down [BTIMES]. They brought [BOSS] down on the [NTH] pull. I should have guessed they would come back with a tale long enough to burn right through my supply.",
+                    reverse = "I put the last twist away for the next scout who tells me a corner has only one way out.",
                 },
             },
             kicker = {
-                {
-                    hook = "I told the relief I'd pass on any instructions I could gather from the casters in [D]. I even set a slate on the post.",
-                    setup = "The edge of it tastes of chalk if you hold the pencil in your teeth while you work the latch.",
-                    contra = "[K] interrupted [KN] spells, and the company got [VICTORIES]. I had enough material for a great many first strokes and very little I could leave for the relief to read.",
-                    reverse = "I drew a bar through the blank. If they ask who shut it, send them to [K].",
+                {  -- voice-batch3-patch.md section E
+                    hook = "I'd hoped to learn a little of what the casters in [D] were saying. It helps to know what you're being called before the smoke comes out.",
+                    setup = "I had a lump of charcoal ready and a good flat stone the rain had washed clean that morning.",
+                    contra = "[K] interrupted [KN] spells. The group came through with [VICTORIES], and I had a whole stone to put away with barely a stroke on it.",
+                    reverse = "If my kin ask what the casters said, I'll tell them it was all one syllable. [K] seems to have understood it perfectly.",
                 },
             },
         },

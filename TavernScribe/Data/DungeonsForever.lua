@@ -217,8 +217,8 @@ D["Krol'dok Stronghold"] = {
 D["Krol'Dok Stronghold"] = "Krol'dok Stronghold"
 FB["Krol'dok Stronghold"] = { "Mugg" }
 N.dagrosh = { name = "Da'grosh", place = "the Riverglades", faction = "Horde", voice = "veteran", dungeons = { "Krol'dok Stronghold" } }
-N.kromrosh = { name = "Krom'rosh", place = "Rom'gar, the Riverglades", faction = "Horde", voice = "veteran", dungeons = { "Krol'dok Stronghold" } }
-N.trangul = { name = "Tran'gul", place = "Rom'gar, the Riverglades", faction = "Horde", voice = "mystic", dungeons = { "Krol'dok Stronghold" } }
+N.kromrosh = { name = "Krom'rosh", place = "Rog'mar, the Riverglades", faction = "Horde", voice = "veteran", dungeons = { "Krol'dok Stronghold" } }
+N.trangul = { name = "Tran'gul", place = "Rog'mar, the Riverglades", faction = "Horde", voice = "mystic", dungeons = { "Krol'dok Stronghold" } }
 N.brant = { name = "Demar Brant", place = "Farholde Keep, the Riverglades", faction = "Alliance", voice = "veteran", dungeons = { "Krol'dok Stronghold" } }
 N.amberhall = { name = "Ashe Amberhall", place = "Farholde Keep, the Riverglades", faction = "Alliance", voice = "historian", dungeons = { "Krol'dok Stronghold" } }
 
@@ -237,15 +237,18 @@ D["Alcaz Prison"] = {
         Wrex = { "Overseer Wrex's shift ended early", "Overseer Wrex lost control of the floor" },
         Katerina = { "even Katerina the Cleaner could not rid the prison of its intruders", "Katerina the Cleaner and her chaplains fell together" },
         Blazeroar = { "Blazeroar showed her true dragon shape, which only made her a larger target", "Blazeroar turned dragon mid-fight and fell all the same" },
+        -- 0.45.4: the Questioner is an earlier boss, not the final one; Zarla Ober is Blazeroar's other name (boss-name-check.md)
+        Questioner = { "the Questioner ran out of questions", "the Questioner got the last answer from the company" },
+        Zarla = { "Zarla Ober showed her true dragon shape, which only made her a larger target", "Zarla Ober turned dragon mid-fight and fell all the same" },
     },
-    final = { matchAny = { "Questioner", "Blazeroar" },
-              lines = { "[FINAL] had asked a great many questions in that prison. The company gave the last answer.",
+    final = { matchAny = { "Blazeroar", "Zarla" },
+              lines = { "At the bottom of the prison, [FINAL] dropped the disguise. The company brought down the dragon underneath.",
                         "Deep in the prison, [FINAL] made a final stand, and lost." } },
     outro = { "Whatever remained unanswered on Alcaz would have to wait for another expedition.", "They left Alcaz with more questions than they came with." },
     titles = { "The Secret Prison", "Cells and Secrets", "Rumors of a King" },
 }
 D["Alcaz Island Prison"] = "Alcaz Prison"
-FB["Alcaz Prison"] = { "Questioner", "Blazeroar" }
+FB["Alcaz Prison"] = { "Blazeroar", "Zarla" }
 -- (also Blackrock Spire: Goretooth sends you to him with Eitrigg's Wisdom, and he to Thrall to hunt Rend)
 N.eitrigg = { name = "Eitrigg", place = "Orgrimmar", faction = "Horde", voice = "veteran",
     dungeons = { "Alcaz Prison", "Lower Blackrock Spire", "Upper Blackrock Spire", "Blackrock Spire" } }

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.45.4 (nineteen full voices, batch-3 patch, boss-name fixes)
+- **19 voices wired from voice-batch4-fixed19.md**: Thrall, Magni, Varimathras, Shaw, Eitrigg, Mekkatorque, Allison, Gryshka, Benedictus, Faranell, Gryan, Valorfist, Neeru, Nogg, Brohann, Magellas, Marandis, Nara and Goretooth. They work the same way as the 0.45.3 voices:
+  - each gets its home profile;
+  - each gets its own deep-copied library;
+  - the library it borrows from is left unchanged;
+  - quotes are plain.
+  - The data is in TS.VOICE_OPS in Data/NewVoices.lua: 1371 keyed operations, and every swap, drop and gate matched (`TS.newVoiceMisses = 0`). 149 quotes and 14 beats or titles were corrected. ChatGPT's 27 corrections rows were applied.
+- **Shared libraries get keys of their own.** The dead keys eitriggOwn and gryshkaOwn now work through own libraries split off from veteran and tavern. Neeru is split off from cynic the same way.
+- **Aliases**: `thrallRFC` uses Thrall's library. `magniThanes` uses Magni's profile, library and short tellings. This is why the short-voice fixture now has 988 checks instead of 977: the 11 new checks are magniThanes' own tellings.
+- **Eitrigg's [COUNT] return line** is gated with `!req:noleaver`, so it doesn't show when someone left before the final boss. Someone leaving after the final boss doesn't count.
+- **The batch-3 patch from voice-batch3-patch.md:**
+  - Rageroar is rewritten as a Timbermaw furbolg.
+  - His copied library is scrubbed of boots, human and child lines. One inherited line was removed: "Count the boots…".
+  - Patches are applied to Muln, Modera, Krazek, Da'grosh, Tran'gul and Ulka.
+  - All 6 of Kin'weelay's beats are replaced.
+  - 5 short tellings (Rageroar, section E) are replaced.
+- **Boss names, from Gemini's findings:**
+  - In Alcaz Prison, the Questioner and Blazeroar/Zarla are separate bosses. Each has its own beat lines. The final boss matches "Blazeroar" or "Zarla" and counts as one boss. Shaw's, Eitrigg's and Ulka's Alcaz lines are rewritten to match.
+  - `bossMatches` (Narrative.lua) accepts a list of spellings for one boss.
+  - Rog'mar is now spelled correctly in DungeonsForever.lua and AnotherTelling.lua.
+  - Magni's focus in Hall of Thanes matches "Durgen". The Hall of Thanes final keeps its old aliases.
+  - Tuten'kash, Ca'zass and UBRS are unchanged.
+- Magni's "[BTIMES]. and it was" line had a stray full stop. It now reads "[BTIMES], and it was".
+- Unchanged:
+  - gates, weights and floors (anecdote 3 passages/70 words, satire 4/70);
+  - the standard-tale fallback;
+  - library separation;
+  - SavedVariables. There is no migration.
+- **Not wired yet**: the visiting and rival lines (sections C and D) are not routed. 37 generic lines are hidden behind home-dungeon overrides and kept for future visiting tellings.
+
 ## 0.45.3 (the eight held narrators get their voices)
 - Muln, Modera, Kin'weelay, Krazek, Da'grosh, Tran'gul, Ulka and Rageroar are no longer pending and can now be chosen as narrators. Faranell's Shaper's Terrace hold is a per-dungeon override and stays, as decided earlier.
 - New data file Data/NewVoices.lua, loaded last in the TOC. For each of the eight it:
