@@ -498,7 +498,7 @@ TS.PROFILES = {
                    src = { W .. "Changing_Tastes" } },
     },
 
-    muln = { pending = true, verify = { assoc = "guides", objective = "not read", dialogue = "not read", forever = "Forever quests" } },
+    muln = { verify = { assoc = "guides", objective = "not read", dialogue = "not read", forever = "Forever quests" } },
 
     ------------------------------------------------------------------ City of Dalaran (Forever)
     voidglare = {
@@ -530,12 +530,12 @@ TS.PROFILES = {
                    src = { W .. "The_Grave_Knight" } },
     },
 
-    modera = { pending = true, verify = { assoc = "verified (both factions)", objective = "verified", dialogue = "Alliance description only", forever = "Forever quest",
+    modera = { verify = { assoc = "verified (both factions)", objective = "verified", dialogue = "Alliance description only", forever = "Forever quest",
                src = { W .. "Heart_of_Disruption" } } },
 
     ------------------------------------------------------------------ The Drowned City (Forever)
-    kinweelay = { pending = true, verify = { assoc = "guides", objective = "guides", dialogue = "not read", forever = "Forever quests" } },
-    krazek = { pending = true, verify = { assoc = "guides", objective = "not read", dialogue = "not read", forever = "Forever quest" } },
+    kinweelay = { verify = { assoc = "guides", objective = "guides", dialogue = "not read", forever = "Forever quests" } },
+    krazek = { verify = { assoc = "guides", objective = "not read", dialogue = "not read", forever = "Forever quest" } },
 
     ------------------------------------------------------------------ Krol'dok Stronghold (Forever)
     kromrosh = {
@@ -551,8 +551,8 @@ TS.PROFILES = {
         verify = { assoc = "verified", objective = "verified", dialogue = "verified", lore = "none", forever = "Forever quest",
                    src = { W .. "Eye_of_Mugg" } },
     },
-    dagrosh = { pending = true, verify = { assoc = "guides", objective = "not read", dialogue = "not read", forever = "Forever quest" } },
-    trangul = { pending = true, verify = { assoc = "guides", objective = "not read", dialogue = "not read", forever = "Forever quest" } },
+    dagrosh = { verify = { assoc = "guides", objective = "not read", dialogue = "not read", forever = "Forever quest" } },
+    trangul = { verify = { assoc = "guides", objective = "not read", dialogue = "not read", forever = "Forever quest" } },
 
     ------------------------------------------------------------------ Alcaz Prison (Forever)
     eitrigg = {
@@ -587,10 +587,10 @@ TS.PROFILES = {
         verify = { assoc = "chain to the dungeon quests (The Missing Kor'kron); Blackrock Spire via Eitrigg's Wisdom (Goretooth -> Eitrigg -> Thrall, For The Horde!)", objective = "verified", dialogue = "verified", lore = "verified", forever = "Forever quests (The Missing Kor'kron; Eitrigg's Wisdom)",
                    src = { W .. "The_Missing_Kor%27kron", W .. "Eitrigg%27s_Wisdom" } },
     },
-    ulka = { pending = true, verify = { assoc = "guides", objective = "not read", dialogue = "not read", forever = "Forever quests" } },
+    ulka = { verify = { assoc = "guides", objective = "not read", dialogue = "not read", forever = "Forever quests" } },
 
     ------------------------------------------------------------------ Blackmaw Hold (Forever)
-    rageroar = { pending = true, verify = { assoc = "guides", objective = "guides (head of Varrox Bleakhoof)", dialogue = "not read",
+    rageroar = { verify = { assoc = "guides", objective = "guides (head of Varrox Bleakhoof)", dialogue = "not read",
                  lore = "CONFLICT: are the Blackmaw victims of the corruption or part of it?", forever = "Forever quests" } },
 
     ------------------------------------------------------------------ Shaper's Terrace (Forever)

@@ -1,11 +1,10 @@
--- TavernScribe: the narrators' own short tellings (0.45.2).
+-- TavernScribe: the narrators' own short tellings (0.45.2; 0.45.3 adds Kin'weelay and the seven new voices).
 -- Same shape as Data/ComposeShort.lua, keyed by narrator identity (TS.NARRATORS key), never by voice library:
 -- a narrator who borrows another's long-form library (Hadrec and Derrington through Neeru's, Allison through
 -- Gryshka's) still gets only their own short tellings here. A narrator or incident with no entry keeps the common
 -- tellings in ComposeShort.lua. Gates, weights, floors and the standard-tale retry are unchanged (Compose.lua).
--- Text: the 0.45.1 short-form voice audit (voice-audit-short-pass1.md and the three pass2 reports), each block
--- one whole telling; typographic quotes made plain. Held: Kin'weelay (profile pending) and the narrators still
--- on the innkeeper voice (Muln, Modera, Krazek, Da'grosh, Tran'gul, Ulka, Rageroar).
+-- Text: the 0.45.1 short-form voice audit (voice-audit-short-pass1.md, the three pass2 reports and
+-- voice-audit-short-pass3-pending7.md), each block one whole telling; typographic quotes made plain.
 local ADDON, TS = ...
 TS.COMPOSE = TS.COMPOSE or {}
 
@@ -259,6 +258,29 @@ TS.COMPOSE.shortVoices = {
                     setup = "I even ruled it. There was a piece of chalk long enough to leave dust all over my hand, right down to the cuff.",
                     contra = "[K] cut off [KN] casts and the company took [VICTORIES]. There is room to spare on my board.",
                     reverse = "Break the chalk in half. Issue [K] the other piece. Apparently that is all an enemy gets.",
+                },
+            },
+        },
+    },
+    kinweelay = {  -- voice-audit-short-pass2-horde.md
+        anecdote = {
+            wind = {
+                {
+                    hook = "Hear da sail rope hum? [U] had a wind worth listening for in [D].",
+                    place = "Out at Grom'gol da rope pulls hardest just when the canvas looks like it can take no more. Easy to watch the canvas and miss the rope.",
+                    act = "[W] gave da company Windfury and [U] got the most from it.",
+                    change = "They took [VICTORIES]. You hear [U] when you tell that part.",
+                    close = "Now say [W]. I like to hear where da pull came from.",
+                },
+            },
+        },
+        satire = {
+            kicker = {
+                {
+                    hook = "Da casters of [D] were going to sing a long, fine song. That's what a full breath is for.",
+                    setup = "You can hear a boatman take that breath before he sings across the water. He expects the shore to wait till he's ready to finish.",
+                    contra = "[K] stopped [KN] casts, and da company took [VICTORIES] without waiting for the tune to come round.",
+                    reverse = "I'll pay [K] a copper for da song. Same price I pay the boatman when he only takes a breath.",
                 },
             },
         },
@@ -1455,6 +1477,347 @@ TS.COMPOSE.shortVoices = {
                     setup = "The half of a word can be worse. Your mind supplies the rest, and you wake up listening for something the room never said.",
                     contra = "[K] interrupted [KN] spells. The company took [VICTORIES]. Anything still trying to finish a sentence has had plenty of time.",
                     reverse = "If I hear the rest tonight, I'll send it round to [K] in the morning.",
+                },
+            },
+        },
+    },
+    muln = {  -- voice-audit-short-pass3-pending7.md
+        anecdote = {
+            comeback = {
+                {
+                    hook = "There is a place in [D] where [BOSS] could have ended this story [BTIMES]. I have put my thumb on it.",
+                    place = "The bench beneath you is split along the grain. Feel how far the split runs before it stops.",
+                    act = "The company went back on the [NTH] pull. They had reason enough to know the weight of the ground beneath them.",
+                    change = "[BOSS] fell on that pull. The place I am pointing to belongs to the company now, whenever they tell it.",
+                    close = "Pass the bench along to them. I reckon they have spent enough time getting up off the floor.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "I could hear the little knock of my cup on the table while they were telling me about [K] in [D]. It is a sound you notice more when the other noise stops.",
+                    place = "The bowl beside it smelled of sweetgrass. I let the story reach the room before I touched it.",
+                    act = "[K] cut off [KN] spells. The people doing the other work had that much less to listen for.",
+                    change = "The company came away with [VICTORIES]. There is a place for the tale of what fell.",
+                    close = "Tonight I would lift my cup for what never finished rising. [K] can tell us how much work there was in that quiet.",
+                },
+            },
+            wind = {
+                {
+                    hook = "Set a second cup by [U]'s before you speak of the blows struck in [D].",
+                    place = "The first cup is the one the room will see. The other leaves a wet ring where my hand is covering it.",
+                    act = "[W] set the Windfury totem. Of the company, [U] drew the most from it.",
+                    change = "The blade was visible from the front. Wind has no edge for a storyteller to point a finger at.",
+                    close = "Move my hand and you can see why I set two cups. It takes both rings to tell where that drink belongs.",
+                },
+            },
+        },
+        satire = {
+            comeback = {
+                {
+                    hook = "I set one stone by the fire for the trouble with [BOSS] in [D]. I thought that would be enough room for the story.",
+                    setup = "It was a pleasant stone to hold, warm underneath and smooth where the water had worn it.",
+                    contra = "[BOSS] knocked the whole company down [BTIMES]. They put [BOSS] down on the [NTH] pull. I had to go outside for a few more stones while the account was still going.",
+                    reverse = "I kept the first stone for the victory. The rest are to keep the first one from looking too small.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "I thought we should leave a place at the fire for the loudest voice in [D].",
+                    setup = "I set out a clay bowl. The bottom was still warm and the steam smelled of sweetgrass.",
+                    contra = "[K] cut off [KN] spells, and the company took [VICTORIES]. I cannot tell from their account what any of the casters meant to say. That makes it hard to know which of them to invite.",
+                    reverse = "[K] can have the bowl. The intended guests may finish asking for it whenever they get the chance.",
+                },
+            },
+        },
+    },
+    modera = {  -- voice-audit-short-pass3-pending7.md
+        anecdote = {
+            comeback = {
+                {
+                    hook = "I have found an error in the chronology for [BOSS] in [D]. The victory has been entered as if it were their first business with [BOSS].",
+                    place = "Look here at the margin where the nib has cut a furrow in the paper.",
+                    act = "The company fell [BTIMES] and took a [NTH] pull. Whoever copied the account neglected to give the earlier attempts a separate line.",
+                    change = "[BOSS] fell on the last attempt. That entry is sound.",
+                    close = "I have restored the omitted lines. Leave them there when you publish the victory. They are part of what the company had to do to obtain it.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "Someone has given me a report from [D] with [KN] beginnings and no endings. I should like it filed under [K].",
+                    place = "My copy has sand in the fold. It scratches if I draw a finger over the blank part.",
+                    act = "[K] interrupted [KN] spells. Those interruptions belong in the account even though the spells themselves supplied no result to describe.",
+                    change = "The company recorded [VICTORIES]. There is plenty of ink for that entry.",
+                    close = "Put the pages in order. I want the blank parts in front, so the reader knows whose work made them blank.",
+                },
+            },
+        },
+        satire = {
+            comeback = {
+                {
+                    hook = "I propose a temporary ban on the word brief in accounts of [BOSS] in [D].",
+                    setup = "It was convenient in the margin. The scribe could get all five letters on the paper without moving the saucer under the ink.",
+                    contra = "[BOSS] brought the whole company down [BTIMES]. The [NTH] pull finally brought [BOSS] down. We now have accounts of several distinct proceedings where I had allowed for one.",
+                    reverse = "The ban can be brief. I have put that word in the only place the record warrants it.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "I had expected to issue a short glossary of the magic used against our company in [D].",
+                    setup = "The proofs are waiting on the table. The compositor has kept the type warm near the stove so it will dry after cleaning.",
+                    contra = "[K] interrupted [KN] spells, and the company took [VICTORIES]. We can print the first syllables, but further definitions would require me to supply sounds the witnesses never heard.",
+                    reverse = "I have changed the title to Notes on Silence. [K] may have the first copy.",
+                },
+            },
+            prepared = {
+                {
+                    hook = "I was asked whether the company could have saved a little space in its packs for [D].",
+                    setup = "It is always tempting to strike spare provisions from a list. They leave the paper looking rather crowded, and an unused entry looks extravagantly like waste.",
+                    contra = "[X] used supplies [XN] times, the company came away with [VICTORIES], and there were no deaths. I can verify each of those statements in that order.",
+                    reverse = "The proposed saving has been entered under expenses. We cannot afford it.",
+                },
+            },
+        },
+    },
+    krazek = {  -- voice-audit-short-pass3-pending7.md
+        anecdote = {
+            comeback = {
+                {
+                    hook = "I could have sold the route out of [D] to this crowd after [BOSS] put them down [BTIMES]. I wouldn't have made a copper.",
+                    place = "A route out is worth something when somebody wants it. The map paper at my end of the quay smells of fish and tar.",
+                    act = "They took the [NTH] pull instead. There's a set of customers you can't sell an exit to when they still want in.",
+                    change = "[BOSS] fell. Now everyone listening wants to know the route.",
+                    close = "I'll give them my copy. There should be at least one person in Booty Bay who gives change when he was wrong.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "Whoever writes up [D] ought to give [K] a line where the customer can see it before he pays for the sheet.",
+                    place = "There's ink on the heel of my hand from holding the little notices flat in this wind.",
+                    act = "[K] cut off [KN] spells. That's work I cannot illustrate with a nice engraving of a fireball because the fireball would be the thing that got away.",
+                    change = "The company still took [VICTORIES]. That news will sell.",
+                    close = "If a buyer asks why I left all that white paper, read [K]'s name out loud. I paid for that space on purpose.",
+                },
+            },
+        },
+        satire = {
+            comeback = {
+                {
+                    hook = "I figured I could print a single return ticket for the company going after [BOSS] in [D].",
+                    setup = "I bought red ink for it. A man sees red ink on his ticket and figures someone is going to honor it.",
+                    contra = "[BOSS] put the company down [BTIMES]. On the [NTH] pull [BOSS] finally fell. Every time they went back I had to squeeze another punch onto the same scrap of paper.",
+                    reverse = "I've framed the ticket. If anybody asks, that lace around the edge is what persistence costs at the quay.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "I wanted to sell the collected speeches of the casters in [D]. Nice thick book, I thought.",
+                    setup = "We could have bound it in sailcloth. A sensible precaution when half your customers buy with one hand still on the rigging.",
+                    contra = "[K] interrupted [KN] spells and the company came out with [VICTORIES]. My valuable collection has all the beginnings and nothing a buyer could reasonably call a speech.",
+                    reverse = "I'm selling it as a notebook now. [K] gets a cut for leaving the pages blank.",
+                },
+            },
+            firstFinish = {
+                {
+                    hook = "I was ready to sell this company a return fare from [D] with the outward half already used.",
+                    setup = "They had come back unfinished [PREVTIMES]. I was cutting the slips out of the back of a ledger that still smelled of the harbor.",
+                    contra = "On the [VISIT] visit they brought down [FINAL] and finished the place. There went my nice reliable traffic in unfinished business.",
+                    reverse = "I changed the sign to Souvenirs. Same scraps of paper, only now the company will want them to remember why they need no more.",
+                },
+            },
+        },
+    },
+    dagrosh = {  -- voice-audit-short-pass3-pending7.md
+        anecdote = {
+            comeback = {
+                {
+                    hook = "Lay the first report on the bench for [BOSS] in [D]. I'll weight it with the strap so it stays underneath the last.",
+                    place = "The brass buckle is cold enough to leave a mark in your palm when you lift it.",
+                    act = "The whole company fell [BTIMES]. Make space for each account before you follow them into the [NTH] pull.",
+                    change = "That was the pull where [BOSS] fell. Mark the ground they took and leave the earlier marks visible.",
+                    close = "If I send another company up that way, I want them to know there was a road back as well as a road in.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "Show me on the table where to put [K]. I have room at the front of the account of [D].",
+                    place = "The charcoal has worn down so far it blackens my thumb when I draw the company's line.",
+                    act = "[K] interrupted [KN] spells. Put a mark for each one, even if nothing else in the report happened at that exact instant.",
+                    change = "The company took [VICTORIES]. The report will have names enough on that side of the page.",
+                    close = "Keep [K] in front. The relief can see how much work lies between an enemy opening its mouth and the line still being there.",
+                },
+            },
+            reversal = {
+                {
+                    hook = "I would pin the account of the first pull against [BOSS] beside the account of the second. Start with the one where the company went down.",
+                    place = "My pin bends if the two sheets are thick. Get me the one from the strap on the board.",
+                    act = "They went back into [D] for the second pull. The report can leave their reasons to the people who made the walk.",
+                    change = "On that pull [BOSS] fell.",
+                    close = "There. Anyone who wants to copy the successful route can take the first sheet with it. Somebody paid for the ground the second sheet starts on.",
+                },
+            },
+        },
+        satire = {
+            comeback = {
+                {
+                    hook = "The shortest way past [BOSS] in [D] looked very fine when I drew it on a board.",
+                    setup = "One stroke of charcoal. You could give the order at the fire without anybody waiting for you to finish drawing.",
+                    contra = "[BOSS] put the company down [BTIMES]. They went in again and put [BOSS] down on the [NTH] pull. I had left no room on my board for the same stretch of road to be used that often.",
+                    reverse = "I kept the stroke. Its new label is Distance on Paper.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "Our map of [D] has room for the enemy's orders. I sharpened a stick of charcoal so I could write small.",
+                    setup = "You can hear a stick snap in this room when it gets down to the bit between the nails.",
+                    contra = "[K] cut off [KN] spells, and the company took [VICTORIES]. The enemy left us plenty of starts and no complete instructions to mark on the map.",
+                    reverse = "The empty margin stays. I'll put [K] in charge of keeping it that way.",
+                },
+            },
+        },
+    },
+    trangul = {  -- voice-audit-short-pass3-pending7.md
+        anecdote = {
+            comeback = {
+                {
+                    hook = "Let the hide go slack for a moment. I want you to hear what happened after [BOSS] put the whole company down in [D].",
+                    place = "It happened [BTIMES]. The sound of a drum travels farther in the cold than most people would guess. A silence feels farther yet.",
+                    act = "They made the [NTH] pull. Give the people who went back enough time in the telling to take a breath.",
+                    change = "This time [BOSS] fell.",
+                    close = "Set the drum down with its face up. I want room on the hide for the pause before they went back in.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "Listen for the part of [D] the company can tell you only by stopping halfway through a sound.",
+                    place = "There is a little seed stuck in the rattle. I can hear the other seeds going round it when I tip the skin.",
+                    act = "[K] cut off [KN] spells. I leave a pause for each one so the company has a place in the tale for what was prevented.",
+                    change = "They came out with [VICTORIES]. That part makes enough noise to look after itself.",
+                    close = "When the rattle stops, name [K]. The silence has work in it.",
+                },
+            },
+            wind = {
+                {
+                    hook = "Before you clap for the weapon in [D], listen for the part of it that came out of the air.",
+                    place = "A drum carries through smoke even when you cannot see the hand that struck it. I think of that when someone points me to the blade alone.",
+                    act = "[W] set the Windfury totem. [U] received more of its help than anyone else there.",
+                    change = "One name is easier to hear over the fighting. I have brought you the other.",
+                    close = "Now when you clap, give it a beat wide enough for both.",
+                },
+            },
+        },
+        satire = {
+            comeback = {
+                {
+                    hook = "I had a small drum ready to announce the fall of [BOSS] in [D]. I had rubbed it with enough oil to last an evening.",
+                    setup = "The skin has a smoky smell when it has been that close to the fire. I kept it beside me so I could give the word at once.",
+                    contra = "[BOSS] put the whole company down [BTIMES]. On the [NTH] pull [BOSS] fell. By then the fire had burned down and I had fetched the drum in and out of its cover often enough to stretch the ties.",
+                    reverse = "The drum still works. I have retired the ties.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "I told the drum maker I would bring him a chant fit to keep time to from [D].",
+                    setup = "He stretched the hide until you could smell the fire it had dried beside. I promised him an ending he could play the children home to.",
+                    contra = "[K] interrupted [KN] spells, and the company brought back [VICTORIES]. Every chant I might have borrowed ended when [K] got to it.",
+                    reverse = "We are teaching the children the pauses. So far no one has come home late.",
+                },
+            },
+        },
+    },
+    ulka = {  -- voice-audit-short-pass3-pending7.md
+        anecdote = {
+            comeback = {
+                {
+                    hook = "I have to correct the roll for [BOSS] in [D]. Leave the old entries where I can see them.",
+                    place = "The paper curls in the salt air. Put your cup on the corner with the first account.",
+                    act = "[BOSS] dropped the entire company [BTIMES]. On the [NTH] pull they were on duty against [BOSS] again.",
+                    change = "This time [BOSS] fell. Put that in the next space down.",
+                    close = "A clean copy would give the relief a very tidy victory. This one tells them how many times the company had to report back for it.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "I have two columns for the report from [D]. The empty one belongs to [K].",
+                    place = "See where the paper has gone soft under the edge of the lamp? That is where the enemy's work would go, if there were any of those spells to enter.",
+                    act = "[K] interrupted [KN] spells. The company got [VICTORIES], and there is room for those in the ordinary column.",
+                    change = "It is tempting to copy out the victories and leave the other side behind when you send the report round.",
+                    close = "Keep both columns. The watch that follows ought to be able to see how much ground a blank can cover.",
+                },
+            },
+            firstFinish = {
+                {
+                    hook = "We can take the marker off the report board for [D]. Leave the hook there for the next watch to see.",
+                    place = "[PREVTIMES] the company came back without the finish. There is a bright crescent in the wood where the marker used to rub.",
+                    act = "They went in on the [VISIT] visit and made it to the end of the place.",
+                    change = "[FINAL] fell. Put the completed report where the people coming off duty can read it.",
+                    close = "Leave the crescent alone. A clean board would make it look like the name came off easily.",
+                },
+            },
+        },
+        satire = {
+            comeback = {
+                {
+                    hook = "I was going to make one puncture in the board for the fight with [BOSS] in [D].",
+                    setup = "The awl is an old one. The grip smells of lamp oil, and one clean hole is about what my wrist cares to put in a hard board.",
+                    contra = "[BOSS] put the company down [BTIMES]. They brought [BOSS] down on the [NTH] pull. I have a respectable row of holes where I expected a dot.",
+                    reverse = "The quartermaster asks why the board looks like a sieve. I've sent him the company to read it aloud.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "I planned to take statements from the loudest casters in [D]. A quiet witness can be hard work.",
+                    setup = "I put a fresh sheet under the lamp and left room for each speaker to give a name before we got to the substance.",
+                    contra = "[K] cut off [KN] spells and the company took [VICTORIES]. The people I had planned to hear never got far enough for me to put a speech to a name.",
+                    reverse = "We have taken one statement, from [K]. Shortest set of depositions on the island.",
+                },
+            },
+        },
+    },
+    rageroar = {  -- voice-audit-short-pass3-pending7.md
+        anecdote = {
+            comeback = {
+                {
+                    hook = "If my gate came down as often as the company did against [BOSS] in [D], I'd have to stand watch over a pile of planks.",
+                    place = "There's a bent pin in my pocket from a morning I thought I'd got the weight right. Feel where the iron swells.",
+                    act = "[BOSS] put them down [BTIMES]. They took the [NTH] pull with a pretty fair knowledge of what had put them on the ground.",
+                    change = "This time [BOSS] fell. The weight went the other way.",
+                    close = "I'll keep the pin. Sometimes I need a thing in my hand to remind me which way a heavy thing can fall.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "Put your ear near the hinge. That is the sound I used to hear when I missed the chance to stop a thing early. Now tell me about [K] in [D].",
+                    place = "A dab of oil goes a long way before the iron starts complaining.",
+                    act = "[K] interrupted [KN] spells. Put that part before the company's [VICTORIES].",
+                    change = "It is easier to tell what fell than what never got loose in the first place.",
+                    close = "The hinge is quiet now. If you can name the hand that saw to it you have understood the tale.",
+                },
+            },
+            prepared = {
+                {
+                    hook = "I nearly asked [X] to leave some weight this side of the gate on the way into [D]. I had a dry shelf for it.",
+                    place = "The shelf is so fresh the pitch still comes off on your fingers.",
+                    act = "[X] used supplies [XN] times. The shelf had nothing to offer the company once it was inside.",
+                    change = "They took [VICTORIES]. Whatever else went into that result, some of it had to be carried across.",
+                    close = "I've kept the shelf for clearing mud off boots. A pack crosses my gate at the wearer's judgment.",
+                },
+            },
+        },
+        satire = {
+            comeback = {
+                {
+                    hook = "I was going to hang a sign over the gate at [D] saying 'Easy passage past [BOSS].'",
+                    setup = "There was a dry board for it. You could still smell the sap where I'd planed the edge.",
+                    contra = "[BOSS] laid the whole company down [BTIMES]. They brought [BOSS] down on the [NTH] pull. By then the only easy work in the account was writing on the board.",
+                    reverse = "I did hang it. 'Easy passage' is on the side you see after you get back.",
+                },
+            },
+            kicker = {
+                {
+                    hook = "I told the relief I'd pass on any instructions I could gather from the casters in [D]. I even set a slate on the post.",
+                    setup = "The edge of it tastes of chalk if you hold the pencil in your teeth while you work the latch.",
+                    contra = "[K] interrupted [KN] spells, and the company got [VICTORIES]. I had enough material for a great many first strokes and very little I could leave for the relief to read.",
+                    reverse = "I drew a bar through the blank. If they ask who shut it, send them to [K].",
                 },
             },
         },

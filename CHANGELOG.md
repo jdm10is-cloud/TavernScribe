@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.45.3 (the eight held narrators get their voices)
+- Muln, Modera, Kin'weelay, Krazek, Da'grosh, Tran'gul, Ulka and Rageroar are no longer pending and can now be chosen as narrators. Faranell's Shaper's Terrace hold is a per-dungeon override and stays, as decided earlier.
+- New data file Data/NewVoices.lua, loaded last in the TOC. For each of the eight it:
+  - merges in the home profile from section A of the voice drafts (opening, verdicts, deaths, wipes, sign-off, titles, boss lines, focus);
+  - gives each narrator a library of their own, copied from the library they borrowed, plus their section B lines (41 each). The borrowed library itself is unchanged;
+  - lets the IDENTITY pools fall back to the borrowed library's entries.
+  - Sources: voice-batch3-pending7.md, and voice-batch2e.md for Kin'weelay.
+- Kin'weelay: his departure lines that mention "desert" are dropped, and "Then [P] left before the end." is added, per the batch 2e notes.
+- Ulka has no focus boss, following the shipped two-name finish rule.
+- Data/ComposeShortVoices.lua: 37 new short tellings (35 for the seven, plus Kin'weelay's 2 that were held). That makes 163 tellings for 71 narrators, with none held. The 126 existing tellings are unchanged.
+- Not wired: section C/D lines (visiting and rival) of the drafts. No code routes them yet.
+- Text edits: typographic quotes made plain (148 lines). No other prose changes.
+- Unchanged: gates, weights, floors (anecdote 3 passages / 70 words, satire 4 / 70), the standard-tale fallback and library separation.
+- No SavedVariables changes.
+
 ## 0.45.2 (narrators' own short tales)
 - New data file Data/ComposeShortVoices.lua (loaded after Data/ComposeShort.lua): 126 anecdote and satire tellings for 63 narrators, from the short-form voice audit (pass 1 and the Horde, Alliance and neutral pass 2 reports).
 - Short tellings are now looked up by narrator first, then the common ones. A narrator who borrows another's long-form library (Hadrec and Derrington through Neeru, Allison through Gryshka) gets only their own short tellings. A narrator or incident with no entry keeps the common text.
