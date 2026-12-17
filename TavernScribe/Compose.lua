@@ -99,11 +99,12 @@ function Plan:Compose()
     local shortTry = SHORT_FLOOR[self.cform] and self.cform
     if shortTry then
         local incident = self.cincident and self.cincident.key
+        local source = self.cincident and self.cincident.src
         local why, n, w
         if not self.cincident then why, n, w = "no incident", 0, 0
         elseif ok then why, n, w = self:shortFault(paras) else why, n, w = "error: " .. tostring(paras), 0, 0 end
         if not why then
-            self.composeDiag.short = { attempted = shortTry, final = shortTry, incident = incident, variant = self.cincident.vi, paras = n, words = w }
+            self.composeDiag.short = { attempted = shortTry, final = shortTry, incident = incident, variant = self.cincident.vi, source = self.cincident.src, paras = n, words = w }
             return paras
         end
         self:attemptRestore(snap)
@@ -114,7 +115,7 @@ function Plan:Compose()
         local ok2, paras2 = pcall(self.ComposeRaw, self)
         self.opts, self.shortRetry = opts, nil
         local fn, fw = proseCount(ok2 and paras2 or {})
-        local rec = { attempted = shortTry, final = ok2 and self.cform or "error", incident = incident, reason = why, paras = n, words = w,
+        local rec = { attempted = shortTry, final = ok2 and self.cform or "error", incident = incident, source = source, reason = why, paras = n, words = w,
             finalParas = fn, finalWords = fw }
         if ok2 then
             self.composeDiag.short = rec
@@ -1829,18 +1830,26 @@ function Plan:shortIncidents(form, F)
     for _, k in ipairs(out) do if #self:shortVariants(form, k) > 0 then keep[#keep + 1] = k end end
     return keep
 end
--- the tellings of one incident: the narrator's own when they have some, else the common ones
+-- the tellings of one incident: the narrator's own when they have some, else the common ones.
+-- (0.45.2) Looked up by narrator identity first (Data/ComposeShortVoices.lua), so a narrator who borrows another's
+-- long-form library never borrows their short tellings too; a library's own .short only serves its owner.
+-- Second result: where the tellings came from ("voice", "lib" or "common").
 function Plan:shortVariants(form, key)
-    local own = self.clib and self.clib.short and self.clib.short[form] and self.clib.short[form][key]
+    local SV = TS.COMPOSE.shortVoices
+    local mine = SV and self.narratorKey and SV[self.narratorKey]
+    mine = mine and mine[form] and mine[form][key]
+    if mine and #mine > 0 then return mine, "voice" end
+    local own = self.clibKey == self.narratorKey and self.clib and self.clib.short and self.clib.short[form] and self.clib.short[form][key]
+    if own and #own > 0 then return own, "lib" end
     local common = TS.COMPOSE.short and TS.COMPOSE.short[form] and TS.COMPOSE.short[form][key]
-    return (own and #own > 0 and own) or common or {}
+    return common or {}, "common"
 end
 local INCIDENT_PERSON = { prepared = "prepared", kicker = "kicker", wind = "wf" }
 function Plan:chooseIncident(form, F)
     local keys = self:shortIncidents(form, F)
     if #keys == 0 then return nil end
     local key = keys[math.floor(self.r() * #keys) + 1]
-    local vs = self:shortVariants(form, key)
+    local vs, src = self:shortVariants(form, key)
     -- a telling whose hook was heard recently waits its turn when another is fresh
     local recent, fresh = TS.db.recent or {}, {}
     for i, v in ipairs(vs) do
@@ -1851,7 +1860,7 @@ function Plan:chooseIncident(form, F)
     end
     local vi = (#fresh > 0) and fresh[math.floor(self.r() * #fresh) + 1] or (math.floor(self.r() * #vs) + 1)
     local who = INCIDENT_PERSON[key] and F[INCIDENT_PERSON[key]]
-    return { key = key, v = vs[vi], vi = vi, m = who and who.m }
+    return { key = key, v = vs[vi], vi = vi, m = who and who.m, src = src }
 end
 local function sfBeat(self, slot)
     local inc = self.cincident

@@ -2,7 +2,7 @@
 ## Title: TavernScribe
 ## Notes: Tales of your dungeon runs, collectible award cards, and a memory for the adventurers you meet. A GuildWorks companion that also works on its own.
 ## Author: TavernScribe
-## Version: 0.45.1
+## Version: 0.45.2
 ## SavedVariables: TavernScribeDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: TavernScribe_Toggle
@@ -21,6 +21,7 @@ Data\ComposeVoices.lua
 Data\ComposeDeeds.lua
 Data\ComposeFocus.lua
 Data\ComposeShort.lua
+Data\ComposeShortVoices.lua
 Data\Focus.lua
 Data\Dungeons.lua
 Data\DungeonsForever.lua

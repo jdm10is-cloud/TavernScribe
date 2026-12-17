@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.45.2 (narrators' own short tales)
+- New data file Data/ComposeShortVoices.lua (loaded after Data/ComposeShort.lua): 126 anecdote and satire tellings for 63 narrators, from the short-form voice audit (pass 1 and the Horde, Alliance and neutral pass 2 reports).
+- Short tellings are now looked up by narrator first, then the common ones. A narrator who borrows another's long-form library (Hadrec and Derrington through Neeru, Allison through Gryshka) gets only their own short tellings. A narrator or incident with no entry keeps the common text.
+- Held: Kin'weelay (profile pending). Muln, Modera, Krazek, Da'grosh, Tran'gul, Ulka and Rageroar get nothing until they have a full voice.
+- Unchanged: gates, weights, exclusions, floors (anecdote 3 passages / 70 words, satire 4 / 70) and the one standard-tale retry.
+- Text edits: typographic quotes made plain (144 lines). No other prose changes.
+- Diagnostics: the short record also says where the telling came from (voice, lib or common).
+- No SavedVariables changes.
+
 ## 0.45.1 (short tales)
 - Anecdotes and satires now tell one incident (a comeback, a reversal, a well-supplied clean run, an interrupter, Windfury, a first clear) from hook to payoff; a satire's last line turns its opening around. New data file Data/ComposeShort.lua.
 - Minimum size: anecdote 3 passages and 70 words, satire 4 passages and 70 words (story prose only).
