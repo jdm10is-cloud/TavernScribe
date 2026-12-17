@@ -2803,6 +2803,15 @@ function TS:NarrativeStoryInScope(run, opts)
     local paras = plan.Compose and plan:wantsComposer() and plan:Compose() or nil
     if paras then plan.composed = true end
     paras = paras or {}
+    -- (0.45.1) the sentence writer never writes a short telling: its anecdote is a couple of sentences, a fragment
+    -- shown as a finished tale. When it writes (composer off, a named theme, or the composer failed), it writes a
+    -- standard tale of the same run, narrator and focus.
+    local writerShort
+    if not plan.composed and (plan.form == "anecdote" or plan.length == "brief" or plan.brief) then
+        writerShort = plan.form .. "/" .. tostring(plan.length)
+        if plan.form == "anecdote" then plan.form = "tale" end
+        plan.length, plan.brief, plan.figures = "standard", nil, 2
+    end
     for _, fn in ipairs(plan.composed and {} or { "writeSetting", "writeCompany", "writeActs", "writeDeeds", "writeClose" }) do
         local text = plan[fn](plan)
         if fn == "writeCompany" then
@@ -2813,6 +2822,13 @@ function TS:NarrativeStoryInScope(run, opts)
             text = text:gsub("%s%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
             if text ~= "" then paras[#paras + 1] = sentenceCase(plan:oneName(text)) end
         end
+    end
+    -- (0.45.1) how much prose the writer managed, before any stage line (a sparse record can still come up short:
+    -- the diagnostics say so rather than pass it off as a full telling)
+    local writerCount
+    if not plan.composed and TS.ComposeProseCount then
+        local n, w = TS.ComposeProseCount(paras)
+        writerCount = { paras = n, words = w, upgraded = writerShort, thin = (n < 3 or w < 70) or nil }
     end
     if plan.stage then paras[#paras + 1] = plan.stage end
     if not plan.composed then plan:swapStock(paras) end
@@ -2889,6 +2905,7 @@ function TS:NarrativeStoryInScope(run, opts)
         if opts.vote then t[#t + 1] = "vote=" .. tostring(opts.vote.v) end
         return #t > 0 and table.concat(t, ", ") or "nothing (all automatic)"
     end)()
+    diag.writer = writerCount
     run.storyDiag = diag
     return { sig = sig, title = title, subtitle = subtitle, paras = paras, narrator = plan.narrator.name, verdict = plan.verdict,
         narratorPlace = plan.narrator.place, narratorKey = plan.narratorKey, focus = f.key, kind = kind, made = TS.now(), version = TS.version,

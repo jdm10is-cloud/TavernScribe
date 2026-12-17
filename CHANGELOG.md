@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.45.1 (short tales)
+- Anecdotes and satires now tell one incident (a comeback, a reversal, a well-supplied clean run, an interrupter, Windfury, a first clear) from hook to payoff; a satire's last line turns its opening around. New data file Data/ComposeShort.lua.
+- Minimum size: anecdote 3 passages and 70 words, satire 4 passages and 70 words (story prose only).
+- A short draft that can't meet that, has no incident, or misses a beat is told once more as a standard tale, same run, narrator and focus, from fresh state (a "brief" request is cleared). Diagnostics record attempted and final form, counts and the reason.
+- Automatic weights: anecdote 1, satire 0.5, only for narrators who tell them and runs with an incident. Satire no longer doubles on, or forces, a negative theme.
+- The sentence writer (classic engine, named themes, composer failure) no longer writes a two-sentence anecdote or brief: it writes a standard tale; diagnostics flag a thin result.
+- No SavedVariables changes.
+
 ## 0.45.0
 
 - **Cards by role, not class.** Damage dealers: **Bring It Down** (damage per second on bosses) and **Clean Sweep** (damage per second on trash). Healers: **Everyone's Upright** (healing per second on others). Each is rated against others in the same role in that run, and the back shows the gap from their average and the boss/trash split.

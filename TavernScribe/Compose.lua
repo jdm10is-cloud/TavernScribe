@@ -39,9 +39,95 @@ function Plan:wantsComposer()
     return true
 end
 
+-- (0.45.1) A short form (anecdote, satire) is kept only when it tells one incident from its hook to its ending, at
+-- its minimum size. Otherwise the same run, narrator and focus are told once more as a standard tale, from fresh
+-- attempt state (nothing the rejected draft picked, remembered or rested is kept), with any brief request cleared.
+local SHORT_FLOOR = { anecdote = { paras = 3, words = 70 }, satire = { paras = 4, words = 70 } }
+TS.SHORT_FLOOR = SHORT_FLOOR
+local function proseCount(paras)
+    local n, w = 0, 0
+    for _, p in ipairs(paras or {}) do
+        local _, c = tostring(p):gsub("[\1\2]", ""):gsub("%S+", "")
+        if c > 0 then n = n + 1; w = w + c end
+    end
+    return n, w
+end
+TS.ComposeProseCount = proseCount
+local function shallow(t)
+    if type(t) ~= "table" then return t end
+    local c = {}
+    for k, v in pairs(t) do c[k] = v end
+    return c
+end
+-- the tables a draft adds to in place: lines used, ideas said, memorable lines, theme data
+local ATTEMPT_TABLES = { "used", "concepts", "memorableUsed", "themeData" }
+function Plan:attemptSnapshot()
+    local s = {}
+    for k, v in pairs(self) do s[k] = v end
+    for _, k in ipairs(ATTEMPT_TABLES) do s[k] = shallow(self[k]) end
+    local la = TS.db and TS.db.lastApproach
+    return { fields = s, hadLA = la ~= nil, la = la and la[self.canon or "?"] }
+end
+function Plan:attemptRestore(snap)
+    local drop = {}
+    for k in pairs(self) do if snap.fields[k] == nil then drop[#drop + 1] = k end end
+    for _, k in ipairs(drop) do self[k] = nil end
+    for k, v in pairs(snap.fields) do self[k] = v end
+    for _, k in ipairs(ATTEMPT_TABLES) do self[k] = shallow(snap.fields[k]) end
+    if TS.db then
+        if not snap.hadLA then TS.db.lastApproach = nil
+        elseif TS.db.lastApproach then TS.db.lastApproach[self.canon or "?"] = snap.la end
+    end
+end
+-- why a short draft can't stand (nil when it can), with its passage and word counts
+function Plan:shortFault(paras)
+    local floor = SHORT_FLOOR[self.cform]
+    local n, w = proseCount(paras)
+    if not floor then return nil, n, w end
+    if not self.cincident then return "no incident", n, w end
+    if self.csfMissing and #self.csfMissing > 0 then return "beat missing: " .. table.concat(self.csfMissing, ","), n, w end
+    for _, p in ipairs(paras) do if tostring(p):find("%[%u+%]") then return "unfilled token", n, w end end
+    if n < floor.paras then return "too few passages", n, w end
+    if w < floor.words then return "too few words", n, w end
+    return nil, n, w
+end
+
 function Plan:Compose()
+    local snap = self:attemptSnapshot()
     local ok, paras = pcall(self.ComposeRaw, self)
+    -- a short draft that can't stand, or one that errored, gets one standard telling
+    local shortTry = SHORT_FLOOR[self.cform] and self.cform
+    if shortTry then
+        local incident = self.cincident and self.cincident.key
+        local why, n, w
+        if not self.cincident then why, n, w = "no incident", 0, 0
+        elseif ok then why, n, w = self:shortFault(paras) else why, n, w = "error: " .. tostring(paras), 0, 0 end
+        if not why then
+            self.composeDiag.short = { attempted = shortTry, final = shortTry, incident = incident, variant = self.cincident.vi, paras = n, words = w }
+            return paras
+        end
+        self:attemptRestore(snap)
+        local opts, o2 = self.opts, {}
+        for k, v in pairs(opts or {}) do o2[k] = v end
+        o2.length, o2.form = nil, "tale"
+        self.opts, self.shortRetry = o2, true
+        local ok2, paras2 = pcall(self.ComposeRaw, self)
+        self.opts, self.shortRetry = opts, nil
+        local fn, fw = proseCount(ok2 and paras2 or {})
+        local rec = { attempted = shortTry, final = ok2 and self.cform or "error", incident = incident, reason = why, paras = n, words = w,
+            finalParas = fn, finalWords = fw }
+        if ok2 then
+            self.composeDiag.short = rec
+            return paras2
+        end
+        self:attemptRestore(snap)
+        self.composeDiag = { error = tostring(paras2), short = rec }
+        TS.Safe("compose", function() error(paras2, 0) end)
+        return nil
+    end
     if ok then return paras end
+    -- (0.45.1) the sentence writer takes over from the state before the failed draft
+    self:attemptRestore(snap)
     self.composeDiag = { error = tostring(paras) }
     TS.Safe("compose", function() error(paras, 0) end)
     return nil
@@ -266,7 +352,7 @@ end
 function Plan:negativeTheme(F)
     if self.noVotes then return nil end
     local o, forced = self.opts or {}, false
-    if o.form == "cautionary" or o.form == "tragedy" or o.form == "satire" then forced = true end
+    if o.form == "cautionary" or o.form == "tragedy" then forced = true end
     local cands = {}
     local function add(key, idea, p, chance) cands[#cands + 1] = { key = key, idea = idea, central = p, chance = chance, negative = true } end
     if self.forceNegative then forced = true end
@@ -395,7 +481,8 @@ local FORMS = {
     -- conflict for this one; a comeback or a departure, when there is one, finds its place in the fourth passage
     adventure  = { { "open", "setting", "company" }, { "adventure" }, { "develop", "deeds" }, { "turn", "consequence" }, { "close" } },
     tale       = { { "open", "setting" }, { "company", "develop" }, { "adventure" }, { "turn", "consequence", "deeds" }, { "close" } },
-    anecdote   = { { "open", "company" }, { "develop", "turn" }, { "close" } },
+    -- (0.45.1) the short forms tell one incident, chosen first and carried from the hook to the ending
+    anecdote   = { { "sfHook", "sfPlace" }, { "sfAct", "sfChange" }, { "sfClose" } },
     -- (0.40) a standard-length military account also walks the ground and reports the deeds
     military   = { { "open", "setting" }, { "forces" }, { "engagements", "turn" }, { "deeds" }, { "assessment", "close" } },
     portrait   = { { "open" }, { "portrait" }, { "company", "turn" }, { "adventure" }, { "close" } },
@@ -404,7 +491,7 @@ local FORMS = {
     lament     = { { "open", "setting" }, { "whatWas" }, { "adventure" }, { "loss", "consequence", "deeds" }, { "close" } },
     tragedy    = { { "open", "setting" }, { "whatWas" }, { "adventure" }, { "loss", "consequence" }, { "close" } },
     cautionary = { { "open" }, { "gift", "failing" }, { "adventure" }, { "remained", "consequence" }, { "close" } },
-    satire     = { { "open" }, { "ironies" }, { "turn" }, { "close" } },
+    satire     = { { "sfHook" }, { "sfSetup" }, { "sfContra", "sfOutcome" }, { "sfReverse" } },
 }
 TS.COMPOSE_FORMS = FORMS
 
@@ -425,10 +512,9 @@ function Plan:chooseForm(T, F)
     if T.negative then
         weights.cautionary = 4
         if T.key == "fallen" or F.unfinished then weights.tragedy = 1.5 end
-        weights.satire = (weights.satire or 0) * 2
         weights.fellowship, weights.portrait = nil, nil
     else
-        weights.cautionary, weights.tragedy, weights.satire = nil, nil, nil
+        weights.cautionary, weights.tragedy = nil, nil
         if T.central then weights.portrait = (weights.portrait or 0.5) + 0.5 else weights.portrait = nil end
         if F.guild < 2 then weights.fellowship = nil end
         if T.quiet then weights.lament = nil end
@@ -447,7 +533,16 @@ function Plan:chooseForm(T, F)
         -- (0.38) and no lament or tragedy: those are built around the run's losses, not around the subject
         if not T.negative then weights.lament, weights.tragedy = nil, nil end
     end
+    -- (0.45.1) the short forms only for a narrator who tells them, about a run with an incident to carry one:
+    -- anecdote 1, satire 0.5, otherwise never (a satire never picks or rides on a negative theme: its incidents
+-- don't joke about a verdict, and a verdict shouldn't go untold under a joke); a telling that follows
+    -- someone stays a full telling
+    local own = self.clib.forms or {}
+    local followed = self.opts.subject or self.opts.card or self.opts.vote
+    weights.anecdote = ((own.anecdote or 0) > 0 and not followed and #self:shortIncidents("anecdote", F) > 0) and 1 or nil
+    weights.satire = ((own.satire or 0) > 0 and not followed and not T.negative and #self:shortIncidents("satire", F) > 0) and 0.5 or nil
     local len = self.opts and self.opts.length
+    -- (a brief telling asks for an anecdote; Compose checks it and tells a standard tale when it can't stand)
     if len == "short" or len == "brief" then return "anecdote" end
     if len == "chronicle" then weights.anecdote, weights.satire = nil, nil end
     -- (0.40) a standard tale of a run with a record to tell isn't cut to an anecdote
@@ -663,12 +758,13 @@ end
 
 -- emit one sentence into the current paragraph, after the editor's checks (a repeat, the same opening word as
 -- the sentence before, too many numbers in one paragraph); a slot with several lines gets another try
-function Plan:emit(path, m, extra)
+function Plan:emit(path, m, extra, given)
     self.allowConcept = path:find("^payoff") ~= nil
     self.cpath = path
-    local pool = self:linesFor(path)
+    -- (0.45.1: given, the lines of a short form's chosen telling)
+    local pool = given or self:linesFor(path)
     if not pool then self.cpath = nil return false end
-    local fromCommon = self.cfromCommon
+    local fromCommon = (not given) and self.cfromCommon
     local tokens = self:personTokens(self.cfacts, extra and (function() local c = {} for k, v in pairs(extra) do c[k] = v end return c end)() or nil)
     local tries = math.min(4, #pool)
     self.gateSubject = m
@@ -754,7 +850,9 @@ end
 function Plan:editorOK(line)
     local para = self.cpara
     local all = table.concat(para, " ")
-    if self:echoes(line) then return false, "echo" end
+    -- (0.45.1) a short form's linked beats call back to their own hook on purpose: no echo or event check for them
+    local linked = self.cpath and self.cpath:find("^sf%.") ~= nil
+    if not linked and self:echoes(line) then return false, "echo" end
     -- (0.39) one person, many lines: past three sentences about the same person alone, the old writer's material
     -- gives way to someone else
     if self.cpath == "adventure" or self.cpath == "deeds" then
@@ -764,7 +862,7 @@ function Plan:editorOK(line)
         end
         if n == 1 and (self.cperson or {})[who] and self.cperson[who] >= 3 then return false, "crowded" end
     end
-    do
+    if not linked then
         local ev = eventsIn(self, line:gsub("[\1\2]", ""))
         self.ceventsTold = self.ceventsTold or {}
         for k in pairs(ev) do
@@ -1713,6 +1811,74 @@ function Beat.ironies(self, T, F)
 end
 
 ------------------------------------------------------------------------
+-- (0.45.1) The short forms: one incident, told from its hook to its ending
+------------------------------------------------------------------------
+-- An anecdote needs a documented incident and a turn; a satire needs an expectation the record contradicts. A
+-- negative vote, a tank's bruises, a single boss or a missing log is not an incident on its own, and nothing here
+-- makes a joke of a loss or of the guild's verdict on someone.
+function Plan:shortIncidents(form, F)
+    local out = {}
+    if F.comeback then out[#out + 1] = "comeback"
+    elseif F.reversal and form == "anecdote" then out[#out + 1] = "reversal" end
+    if F.recorded and F.prepared and F.kills > 0 and (form == "anecdote" or F.deathless) then out[#out + 1] = "prepared" end
+    if F.recorded and F.kicker and F.kills > 0 then out[#out + 1] = "kicker" end
+    if form == "anecdote" and F.recorded and F.wf and (F.wf.wf or 0) > 0 and F.wfTop and F.kills > 0 then out[#out + 1] = "wind" end
+    if F.firstFinish then out[#out + 1] = "firstFinish" end
+    -- only incidents someone has written a telling for
+    local keep = {}
+    for _, k in ipairs(out) do if #self:shortVariants(form, k) > 0 then keep[#keep + 1] = k end end
+    return keep
+end
+-- the tellings of one incident: the narrator's own when they have some, else the common ones
+function Plan:shortVariants(form, key)
+    local own = self.clib and self.clib.short and self.clib.short[form] and self.clib.short[form][key]
+    local common = TS.COMPOSE.short and TS.COMPOSE.short[form] and TS.COMPOSE.short[form][key]
+    return (own and #own > 0 and own) or common or {}
+end
+local INCIDENT_PERSON = { prepared = "prepared", kicker = "kicker", wind = "wf" }
+function Plan:chooseIncident(form, F)
+    local keys = self:shortIncidents(form, F)
+    if #keys == 0 then return nil end
+    local key = keys[math.floor(self.r() * #keys) + 1]
+    local vs = self:shortVariants(form, key)
+    -- a telling whose hook was heard recently waits its turn when another is fresh
+    local recent, fresh = TS.db.recent or {}, {}
+    for i, v in ipairs(vs) do
+        local hooks = type(v.hook) == "table" and v.hook or { v.hook }
+        local stale = false
+        for _, h in ipairs(hooks) do if recent[h] then stale = true end end
+        if not stale then fresh[#fresh + 1] = i end
+    end
+    local vi = (#fresh > 0) and fresh[math.floor(self.r() * #fresh) + 1] or (math.floor(self.r() * #vs) + 1)
+    local who = INCIDENT_PERSON[key] and F[INCIDENT_PERSON[key]]
+    return { key = key, v = vs[vi], vi = vi, m = who and who.m }
+end
+local function sfBeat(self, slot)
+    local inc = self.cincident
+    if not inc then return end
+    local lines = inc.v[slot]
+    if type(lines) == "string" then lines = { lines } end
+    local done = lines and #lines > 0 and self:emit("sf." .. self.cform .. "." .. inc.key .. "." .. slot, inc.m, nil, lines)
+    if not done then
+        self.csfMissing = self.csfMissing or {}
+        table.insert(self.csfMissing, slot)
+    end
+end
+function Beat.sfHook(self) sfBeat(self, "hook") end
+function Beat.sfPlace(self) sfBeat(self, "place") end
+function Beat.sfAct(self) sfBeat(self, "act") end
+function Beat.sfChange(self) sfBeat(self, "change") end
+function Beat.sfClose(self) self.inClose = true; sfBeat(self, "close") end
+function Beat.sfSetup(self) sfBeat(self, "setup") end
+function Beat.sfContra(self) sfBeat(self, "contra") end
+function Beat.sfReverse(self) self.inClose = true; sfBeat(self, "reverse") end
+-- the run's outcome, when the contradiction hasn't already named the last boss
+function Beat.sfOutcome(self, T, F)
+    if F.unfinished or not self.finalName or self:mentioned(self.finalName) then return end
+    self:emit("final.fell")
+end
+
+------------------------------------------------------------------------
 -- Titles
 ------------------------------------------------------------------------
 local TRIUMPH = { "Rose Again", "Triumph", "Victor", "Glory", "Won ", "Conquer", "Clean Sweep", "Undefeated" }
@@ -1780,6 +1946,9 @@ function Plan:ComposeRaw()
     T = T or self:negativeTheme(F) or self:positiveTheme(F)
     self.ctheme = T
     self.cform = self:chooseForm(T, F)
+    -- (0.45.1) a short form picks its incident before it writes a word
+    self.cincident, self.csfMissing = nil, nil
+    if SHORT_FLOOR[self.cform] then self.cincident = self:chooseIncident(self.cform, F) end
     -- the last approach used for this dungeon, so two tellings in a row don't open the same way
     TS.db.lastApproach = TS.db.lastApproach or {}
     self.lastApproach = TS.db.lastApproach[self.canon or "?"]
@@ -1806,6 +1975,7 @@ function Plan:ComposeRaw()
     self.themeData = self.themeData or {}
     self.composeDiag = { lib = libKey, theme = T.key, idea = T.idea, negative = T.negative or false, central = T.central and T.central.first or "the company",
         form = self.cform, approach = self.capproach, quiet = T.quiet or false, editor = self.editor,
-        center = self.focusMode or "run", fn = self.cfn, owns = self.owned }
+        center = self.focusMode or "run", fn = self.cfn, owns = self.owned, incident = self.cincident and self.cincident.key,
+        retried = self.shortRetry or nil }
     return paras
 end
