@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.45.5 (dropdown scrollbar, whole-session check fix)
+- **Dropdown scrollbar is a real control.** It is wider (10 px hit area), the thumb can be dragged, and a click on the track jumps there. Releasing the button anywhere stops the drag. The mouse wheel, the filter box and picking a row work as before.
+- **Whole-session check no longer compares a reading with itself.** In Ragefire Chasm (2026-12-17) every read of the meter's whole session after the start was hidden, so the run's start reading was compared with itself: every difference was 0, and every number was marked UNVERIFIED ("the fights add up to more than the whole session") and earned no card. Now the comparison is only made when a fully visible whole-session reading was taken after the last fight was read. Otherwise the check reports "not available" with the reason, and the numbers stand as "fights only" or "at least", as they do when there is nothing to compare.
+- **Small numbers are no longer "exact" against a zero.** The 500-point tolerance is capped at a tenth of the larger number, so 329 healing against a meter 0 is a disagreement. From about 5,000 up nothing changes.
+- **A pet or NPC with a hidden amount no longer hides the whole session.** The whole-session read now skips a source whose ID is plainly not a player when its amount is hidden, as the fight-by-fight read already did. A player's hidden amount still hides the whole read. A non-player dropping out of a read is not taken as a meter reset.
+- `/ts recon` shows how many whole-session reads were visible and how many were hidden.
+- Saved data: additive only (ledger.overallReads, ledger.overallHidden, run.overallWhy). Old runs keep their saved verdicts.
+
 ## 0.45.4 (nineteen full voices, batch-3 patch, boss-name fixes)
 - **19 voices wired from voice-batch4-fixed19.md**: Thrall, Magni, Varimathras, Shaw, Eitrigg, Mekkatorque, Allison, Gryshka, Benedictus, Faranell, Gryan, Valorfist, Neeru, Nogg, Brohann, Magellas, Marandis, Nara and Goretooth. They work the same way as the 0.45.3 voices:
   - each gets its home profile;

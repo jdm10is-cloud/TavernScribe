@@ -212,7 +212,12 @@ function TS:ReadFight(final, run)
         run.meterHiddenReads = (run.meterHiddenReads or 0) + 1
         return self:RetryMeter(run, final)
     end
-    if not ids or not C_DamageMeter.GetCombatSessionFromID then return self:ReadSession(nil, run) end
+    if not ids or not C_DamageMeter.GetCombatSessionFromID then
+        local got = self:ReadSession(nil, run)
+        if got ~= "hidden" and got ~= "gone" then run.meterReads = (run.meterReads or 0) + 1 end
+        self:TrackOverall(run)
+        return got
+    end
     if #ids == 0 then self:TrackOverall(run) return end
     self:MeterResetCheck(run, ids)
     run.meterDone = run.meterDone or {}
@@ -235,6 +240,7 @@ function TS:ReadFight(final, run)
                 run.meterPending[key] = nil
                 run.meterMissing[key] = true
             else -- "ok" or "empty": a legitimate reading (an empty fight is a real zero)
+                run.meterReads = (run.meterReads or 0) + 1   -- (0.45.5) the whole session must be read after this
                 if id < newest or final or run.meterFinal then
                     run.meterDone[key] = true
                     run.meterPending[key] = nil
@@ -605,9 +611,14 @@ function TS:ReadOverall()
                 elseif type(n) == "string" and not issecret(n) then k = "n:" .. n
                 else return nil end
                 local a = amountOf(src, sess.durationSeconds)
-                if a == nil then return nil end
-                out[k] = out[k] or { name = (not issecret(n)) and n or nil, guid = (not issecret(g)) and g or nil }
-                out[k][stat] = a
+                -- (0.45.5) a hidden amount on a source that is plainly not a player (a pet, a guardian, an NPC
+                -- helper) is skipped, as the fight-by-fight read does; a player's hidden amount still hides it all
+                local notPlayer = g and not issecret(g) and type(g) == "string" and not g:find("^Player")
+                if a == nil and not notPlayer then return nil end
+                if a ~= nil then
+                    out[k] = out[k] or { name = (not issecret(n)) and n or nil, guid = (not issecret(g)) and g or nil }
+                    out[k][stat] = a
+                end
             end
         end
     end
@@ -627,6 +638,8 @@ end
 local function wentDown(before, now)
     for k, e in pairs(before or {}) do
         local n = now[k]
+        -- (0.45.5) a non-player source can now drop out of a read (hidden amount); that is not a fall
+        if type(e.guid) == "string" and not e.guid:find("^Player") then n = n or e end
         for _, stat in ipairs(RECONCILE) do
             if (e[stat] or 0) > 0 and (not n or (n[stat] or 0) < e[stat]) then return true end
         end
@@ -660,13 +673,20 @@ function TS:TrackOverall(run)
         run.overallUnclear = "the totals fell without the session list starting over"
     end
     run.overallLast = now
+    -- (0.45.5) a visible read, and which fight reads it covers
+    run.overallReads = (run.overallReads or 0) + 1
+    run.overallAtRead = run.meterReads or 0
 end
 
 -- How close counts as agreeing, by kind of number
-local function tolerance(stat, overall)
+-- (0.45.5) The 500 floor no longer swallows a small number outright: it is capped at a tenth of the larger
+-- side, so 329 against a meter 0 is a disagreement, not "exact". From about 5,000 up nothing changes.
+local function tolerance(stat, overall, fights)
     if stat == "kicks" or stat == "dispels" then return 0 end
-    return math.max(500, math.abs(overall) * 0.02)
+    local big = math.max(math.abs(overall), math.abs(fights or 0))
+    return math.max(math.min(500, big * 0.1), math.abs(overall) * 0.02)
 end
+TS.ReconcileTolerance = tolerance
 
 -- (0.41) The fight-by-fight ledger is the run's number. The whole session is only a check on it: where they agree
 -- the number is exact; where the whole session shows more and fights are known to be missing, the ledger is a
@@ -695,6 +715,7 @@ function TS:Reconcile(run)
     led.hidden = run.meterHiddenReads or 0
     led.replaced = run.meterReplaced or 0
     led.resets = run.meterResets or 0
+    led.overallReads, led.overallHidden = run.overallReads or 0, run.overallHiddenReads or 0   -- (0.45.5)
     local active = 0
     for _, f in pairs(run.meter or {}) do if type(f) == "table" and type(f.dur) == "number" then active = active + f.dur end end
     led.active = math.floor(active)
@@ -705,11 +726,17 @@ function TS:Reconcile(run)
     local total, why
     if not run.overallStart or not run.overallLast then why = "no fully visible reading of the whole session"
     elseif run.overallUnclear then why = run.overallUnclear
+    -- (0.45.5) RFC, 2026-12-17: the check compared the starting reading with itself (every later read of the
+    -- whole session was hidden), so every difference was 0 and every number looked "more than the whole session".
+    -- Only a visible reading taken after the last fight read counts; otherwise there is nothing to compare.
+    elseif (run.overallReads or 0) == 0 and (run.meterReads or 0) > 0 then why = "the meter's whole session stayed hidden all run"
+    elseif (run.overallAtRead or 0) < (run.meterReads or 0) then why = "the meter's whole session stayed hidden after the last fights were read"
     else
         total = {}
         addInto(total, nil, run.overallBank or {})
         addInto(total, run.overallStart, run.overallLast)
     end
+    run.overallWhy = (not total) and why or nil
     local byName = {}
     for _, e in pairs(total or {}) do
         local name = memberFor(run, { sourceGUID = e.guid, name = e.name })
@@ -728,7 +755,7 @@ function TS:Reconcile(run)
                 local o = math.floor(e and e[stat] or 0)
                 entry.overall = o
                 local d = o - l
-                if math.abs(d) <= tolerance(stat, o) then entry.s = "exact"
+                if math.abs(d) <= tolerance(stat, o, l) then entry.s = "exact"
                 elseif d > 0 and incomplete then entry.s = "min"; entry.why = "fights missing from the meter"
                 elseif d > 0 then entry.s = "unverified"; entry.why = "the whole session shows more, with no fight missing"
                 else entry.s = "unverified"; entry.why = "the fights add up to more than the whole session" end
@@ -778,7 +805,10 @@ function TS:ReconReport(run, detail)
         local any
         for _, r in pairs(run.reconcile) do for _, e in pairs(r) do if type(e) == "table" and e.overall then any = true end end end
         add(any and ("Whole-session check: on" .. ((run.overallResets or 0) > 0 and (", banked across " .. run.overallResets .. " reset(s)") or "") .. ".")
-            or "Whole-session check: not available (no fully visible starting reading).")
+            or ("Whole-session check: not available (" .. (run.overallWhy or "no fully visible starting reading") .. ")."))
+    end
+    if led.overallReads or led.overallHidden then
+        add(string.format("Whole-session reads: %d visible, %d hidden.", led.overallReads or 0, led.overallHidden or 0))
     end
     add("Numbers from other players' addons: durability, gear and totems only; none of these meter numbers.")
     local names = {}

@@ -80,8 +80,17 @@ end
 -- Short lists keep the game's own dropdown menu.
 ------------------------------------------------------------------------
 UI.MENU_MAX_ROWS = 12
-local MENU_ROW_H, MENU_PAD, MENU_FILTER_H = 18, 6, 22
+local MENU_ROW_H, MENU_PAD, MENU_FILTER_H, MENU_BAR_W = 18, 6, 22, 10
 local listMenu
+
+-- (0.45.5) where the list should be scrolled for a thumb whose top edge is `pos` pixels down a track of height
+-- trackH (thumb height th): clamped to 0..maxOff and rounded to whole rows
+function UI.ScrollOffsetFor(pos, trackH, th, maxOff)
+    local span = (trackH or 0) - (th or 0)
+    if (maxOff or 0) <= 0 or span <= 0 then return 0 end
+    local frac = math.max(0, math.min(1, pos / span))
+    return math.floor(frac * maxOff + 0.5)
+end
 
 local function plainText(s) return ((s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
@@ -118,8 +127,46 @@ local function menuFrame()
     m.filter:SetHeight(20)
     m.filter:SetScript("OnEscapePressed", function() m:Hide() end)
     m.filter:SetScript("OnEnterPressed", function() local first = m.shown[1]; if first then m:Pick(first) end end)
-    m.track = m:CreateTexture(nil, "ARTWORK"); m.track:SetWidth(3); m.track:SetColorTexture(1, 1, 1, 0.08)
-    m.thumb = m:CreateTexture(nil, "OVERLAY"); m.thumb:SetWidth(3)
+    -- (0.45.5) the scrollbar is a real control: drag the thumb, or click the track to jump there
+    m.bar = CreateFrame("Button", nil, m)
+    m.bar:SetWidth(MENU_BAR_W); m.bar:SetFrameLevel(m:GetFrameLevel() + 5)
+    m.bar:EnableMouse(true)
+    m.track = m.bar:CreateTexture(nil, "ARTWORK"); m.track:SetWidth(MENU_BAR_W - 4); m.track:SetColorTexture(1, 1, 1, 0.08)
+    m.thumb = m.bar:CreateTexture(nil, "OVERLAY"); m.thumb:SetWidth(MENU_BAR_W - 4)
+    local function cursorFromTop()
+        local _, cy = GetCursorPosition()
+        local top = m.bar:GetTop()
+        if not cy or not top then return nil end
+        return top - cy / m.bar:GetEffectiveScale()
+    end
+    local function dragTo(rel)
+        if not rel or not m.thumbH then return end
+        local maxOff = math.max(0, #(m.shown or {}) - (m.visible or 0))
+        local off = UI.ScrollOffsetFor(rel - (m.grab or 0), m.trackH, m.thumbH, maxOff)
+        if off ~= m.offset then m.offset = off; m:Update() end
+    end
+    local function stopDrag()
+        if m.dragging then m.dragging = nil; m.bar:SetScript("OnUpdate", nil); if m:IsShown() then m:Update() end end
+    end
+    m.bar:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" or not m.thumbH or not m.thumb:IsShown() then return end
+        local rel = cursorFromTop()
+        if not rel then return end
+        if rel >= m.thumbTop and rel <= m.thumbTop + m.thumbH then
+            m.grab = rel - m.thumbTop          -- grabbed the thumb: the same point stays under the cursor
+        else
+            m.grab = m.thumbH / 2              -- clicked the track: jump so the thumb centres there
+            dragTo(rel)
+        end
+        m.dragging = true
+        m.bar:SetScript("OnUpdate", function()
+            -- released anywhere (off the bar or off the list too): stop following the cursor
+            if not m.dragging or (IsMouseButtonDown and not IsMouseButtonDown("LeftButton")) then return stopDrag() end
+            dragTo(cursorFromTop())
+        end)
+    end)
+    m.bar:SetScript("OnMouseUp", stopDrag)
+    m.bar:SetScript("OnHide", stopDrag)
     m.rows = {}
     for i = 1, UI.MENU_MAX_ROWS do
         local r = CreateFrame("Button", nil, m)
@@ -157,7 +204,7 @@ local function menuFrame()
             local opt = i <= self.visible and self.shown[i + self.offset]
             r:ClearAllPoints()
             r:SetPoint("TOPLEFT", MENU_PAD, -(top + (i - 1) * MENU_ROW_H))
-            r:SetPoint("RIGHT", self, "RIGHT", -(MENU_PAD + 6), 0)
+            r:SetPoint("RIGHT", self, "RIGHT", -(MENU_PAD + MENU_BAR_W + 2), 0)
             r.opt = opt or nil
             if opt then
                 r.text:SetText(opt.text)
@@ -175,15 +222,19 @@ local function menuFrame()
         end
         local n = #self.shown
         local trackH = self.visible * MENU_ROW_H
-        self.track:ClearAllPoints(); self.track:SetPoint("TOPRIGHT", -MENU_PAD, -top); self.track:SetHeight(trackH)
+        self.bar:ClearAllPoints(); self.bar:SetPoint("TOPRIGHT", -(MENU_PAD - 2), -top); self.bar:SetHeight(trackH)
+        self.track:ClearAllPoints(); self.track:SetPoint("TOP", 0, 0); self.track:SetHeight(trackH)
         if n > self.visible then
-            local th = math.max(12, trackH * self.visible / n)
+            local th = math.max(16, trackH * self.visible / n)
+            local tt = (trackH - th) * self.offset / (n - self.visible)
+            self.trackH, self.thumbH, self.thumbTop = trackH, th, tt
             self.thumb:ClearAllPoints()
-            self.thumb:SetPoint("TOPRIGHT", -MENU_PAD, -(top + (trackH - th) * self.offset / (n - self.visible)))
-            self.thumb:SetHeight(th); self.thumb:SetColorTexture(a[1], a[2], a[3], 0.8)
-            self.track:Show(); self.thumb:Show()
+            self.thumb:SetPoint("TOP", 0, -tt)
+            self.thumb:SetHeight(th); self.thumb:SetColorTexture(a[1], a[2], a[3], self.dragging and 1 or 0.8)
+            self.bar:Show(); self.track:Show(); self.thumb:Show()
         else
-            self.track:Hide(); self.thumb:Hide()
+            self.trackH, self.thumbH, self.thumbTop = nil, nil, nil
+            self.bar:Hide(); self.track:Hide(); self.thumb:Hide()
         end
     end
     listMenu = m
