@@ -153,7 +153,7 @@ function TS:AwardRoleCards(run, add, trust, fmt)
                     c.head = v == best or nil
                     if sure == "min" then c.lb = true end
                     local at, col = nextAt(v, c.q, others, own)
-                    c.rk = { n = #others, avg = #others > 0 and math.floor(sum / #others + 0.5) or nil, at = at, col = col }
+                    c.rk = { v = v, n = #others, avg = #others > 0 and math.floor(sum / #others + 0.5) or nil, at = at, col = col }
                     local all = secs.all
                     if stat == "heal" then
                         c.rk.all = v
@@ -185,10 +185,18 @@ function TS:AwardRoleCards(run, add, trust, fmt)
 end
 
 -- the back of a role card
-function TS.RoleBack(card, out)
+function TS.RoleBack(card, out, run, holder)
     local k = card.rk
+    -- (0.45.6) a collection copy saved before 0.45.6 has no comparison: read it from the run's own card
+    if not k and run then
+        for _, list in ipairs({ run.cards or {}, run.recorded or {} }) do
+            for _, c in ipairs(list) do
+                if not k and c.c == card.c and c.who == holder and c.rk then k = c.rk; k.v = k.v or c.v end
+            end
+        end
+    end
     if not k then return out end
-    local v = tonumber(card.v) or 0
+    local v = tonumber(card.v) or tonumber(k.v) or 0
     local who = card.c == "upright" and "healer" or "damage dealer"
     if k.avg and k.avg > 0 then
         local pct = math.floor((v / k.avg - 1) * 100 + 0.5)

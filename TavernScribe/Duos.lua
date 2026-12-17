@@ -118,6 +118,20 @@ G.wipes1 = function(F) return F.complete and F.wipes >= 1 and { wipes_text = tim
 G.bossWipe = function(F) return F.wipeBoss and { boss = F.wipeBoss.name } end
 G.bossReset = function(F) return F.resetBoss and { boss = F.resetBoss.name } end
 G.noWipes = function(F) return F.complete and F.wipes == 0 and #F.kills > 0 and {} end
+-- (0.45.6) no wipe and nobody dead, so nobody had to run back: "Four bosses, and nobody had to run back."
+-- Deaths are trusted as the company card trusts them (Nobody Called the Spirit Healer earned), or from the log.
+G.noRunBack = function(F)
+    if not (F.complete and F.wipes == 0 and #F.kills > 0) then return nil end
+    local sure = false
+    for _, list in ipairs({ F.run.cards or {}, F.run.recorded or {} }) do
+        for _, c in ipairs(list) do if c.c == "deathless" then sure = true end end
+    end
+    if not sure and F.deathsKnown then
+        sure = true
+        for _, n in ipairs(F.names) do if stat(F.members[n], "deaths") > 0 then sure = false end end
+    end
+    return sure and { bosses_word = num(#F.kills) .. (#F.kills == 1 and " boss" or " bosses") } or nil
+end
 G.wipeThenKill = function(F)
     for _, b in ipairs(F.kills) do if (b.wipes or 0) > 0 then return { boss = b.name } end end
 end
@@ -304,7 +318,11 @@ local function build(F, lines, lead, r)
     local placeBridge = false
     for _, c in ipairs(bridges) do if c.row.gate == "place" then placeBridge = true end end
     if placeBridge or r() < 0.5 then
-        local b = choose(bridges, function(c) return inWorld(c, placeBridge and (c.row.gate == "place" and 1 or 0) or 1) end)
+        -- (0.45.6) a bridge can rule out an opening it would jar after (B9's roof after the vows opening)
+        local b = choose(bridges, function(c)
+            if c.row.notAfter and c.row.notAfter[open.row.id] then return 0 end
+            return inWorld(c, placeBridge and (c.row.gate == "place" and 1 or 0) or 1)
+        end)
         if b then take(b.row); beats[#beats + 1] = { c = b, kind = "bridge" } end
     end
 
@@ -459,6 +477,9 @@ local function render(tale, replies, partner, F)
         cur[#cur + 1] = text
     end
     for i, b in ipairs(tale.beats) do
+        -- (0.45.6) the opening (and its bridge) is a paragraph of its own; the run itself starts a new one
+        local prev = tale.beats[i - 1]
+        if prev and (prev.kind == "open" or prev.kind == "bridge") and b.kind ~= "bridge" then flush() end
         say(tale.lead, fill(b.c.row.text, b.c.v))
         local x = replies[i]
         if x then

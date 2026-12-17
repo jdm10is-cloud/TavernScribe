@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.45.6 (Ragefire Chasm patch: showcase, card backs, Odile's tale)
+- **A Common Bring It Down or Clean Sweep stays out of the tale.** When the holder fell below the others in their role, the card is still earned and kept in the Collection, but it is no longer shown under the tale. Clean Sweep and Bring It Down stay separate cards.
+- **Nobody Called the Spirit Healer is always shown once under the tale** when earned. It used to lose the one group-card slot to another group card (in Ragefire, No Time to Drink).
+- **Collection backs keep the tale copy's details.** Role cards in the Collection now carry the comparison, the next tier and the boss/between-bosses rows. New copies save them; copies saved by 0.45.5 or older read them from the run when the run is still in the history.
+- **No Time to Drink back:** the tier line reads "Tier 1 of 5 · next at 20 foes". The "4 fights back to back · 2 minutes without a rest" line is unchanged.
+- **Odile and Harlan (Horde duo):** the opening is its own paragraph. "{N} bosses, and nobody had to run back" replaces the roof/second-priest joke and is told only when nobody died. New lines for Fireball (the wet-wood stove), the hardest beating ("Give that one the cushion, Harlan.") and the last boss ("… was the last to fall."), which leads into Harlan's toast. Cut "I'll give that name a little room" and "Leave a seat for them". The marriage joke and the coat line stay. The roof line no longer follows the vows opening.
+- Saved data: additive only (Collection copies gain `rk`, with the holder's own number in `rk.v`). No migration; old copies are not rewritten.
+
 ## 0.45.5 (dropdown scrollbar, whole-session check fix)
 - **Dropdown scrollbar is a real control.** It is wider (10 px hit area), the thumb can be dragged, and a click on the track jumps there. Releasing the button anywhere stops the drag. The mouse wheel, the filter box and picking a row work as before.
 - **Whole-session check no longer compares a reading with itself.** In Ragefire Chasm (2026-12-17) every read of the meter's whole session after the start was hidden, so the run's start reading was compared with itself: every difference was 0, and every number was marked UNVERIFIED ("the fights add up to more than the whole session") and earned no card. Now the comparison is only made when a fully visible whole-session reading was taken after the last fight was read. Otherwise the check reports "not available" with the reason, and the numbers stand as "fights only" or "at least", as they do when there is nothing to compare.

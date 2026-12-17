@@ -204,7 +204,7 @@ for id, c in pairs(TS.CARDS) do c.id = id end
 -- Card ladders: the same feat at rising thresholds. On the card you see what you did; the tooltip
 -- says which rung it is and what the next one needs.
 TS.LADDERS = {
-    chain  = { what = "foes without a rest",  steps = { 10, 20, 35, 50, 75 } },
+    chain  = { what = "foes without a rest", short = "foes", steps = { 10, 20, 35, 50, 75 } },
     pull   = { what = "foes in one fight",    steps = { 5, 8, 12, 16, 20 } },
     streak = { what = "killing blows in a row", steps = { 3, 5, 8, 10, 15, 20, 30 } },
 }

@@ -1026,7 +1026,10 @@ function TS:ComputeAwardsInScope(run)
         local key = c.c .. "|" .. c.who
         if not seen[key] then
             seen[key] = true
-            if c.spare then c.spare = nil; c.rec = true; run.recorded[#run.recorded + 1] = c else unique[#unique + 1] = c end
+            -- (0.45.6) a Common role card says its holder was well below the others in the role: kept in the
+            -- collection, not shown with the tale (a public grade). Alone in the role it can still show.
+            local low = TS.CARDS[c.c] and TS.CARDS[c.c].rate and (c.q or 1) <= 1 and c.rk and (c.rk.n or 0) > 0
+            if c.spare or low then c.spare = nil; c.rec = true; run.recorded[#run.recorded + 1] = c else unique[#unique + 1] = c end
         end
     end
     -- (0.42) and the run's leader on each measured award (most damage, healing, damage tanked; most interrupts,
@@ -1059,6 +1062,10 @@ function TS:ComputeAwardsInScope(run)
     for _, c in ipairs(picked) do if c.c == "tank" then tanked[c.who] = true end end
     for _, c in ipairs(unique) do
         if not chosen[c] and c.c == "k_bearneeds" and tanked[c.who] then take(c) end
+    end
+    -- (0.45.6) the company's deathless run is always shown, once, under the tale
+    for _, c in ipairs(unique) do
+        if not chosen[c] and c.c == "deathless" then take(c) end
     end
     for _, c in ipairs(unique) do
         if not chosen[c] then c.rec = true; run.recorded[#run.recorded + 1] = c end

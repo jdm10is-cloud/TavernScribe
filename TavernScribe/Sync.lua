@@ -157,7 +157,7 @@ function TS:ApplyRun(run)
                 addCard(p, { c = c.c, q = c.q, s = c.s, r = run.id, d = run.stop, dn = run.dungeon, st = c.st,
                     sh = c.with and true or nil, by = c.with and c.by or nil,
                     rec = c.rec or nil, mk = c.mark, pv = c.prev, tq = c.tq, tv = c.tv, pb = c.pb, mv = c.mv, how = c.how, boss = c.boss, wipes = c.wipes, killT = c.killT,
-                    lb = c.lb, uv = c.uv, ev = events, lvl = c.lvl })
+                    lb = c.lb, uv = c.uv, ev = events, lvl = c.lvl, rk = c.rk })
             end
         end
     end

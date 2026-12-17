@@ -366,7 +366,7 @@ function TS:CardBack(card, holder)
         out.rowsTitle = "Used in battle"
         for _, pr in ipairs(sortedPairs(m and m.stats and m.stats.consumBy)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end
     elseif def and def.rate then
-        TS.RoleBack(card, out)
+        TS.RoleBack(card, out, run, holder)
     elseif card.c == "healing" or card.c == "damage" then
         -- the run's own breakdown: the whole-session count when it was kept, else the fights read (never another run's).
         -- (0.40) Only what the card measures: healing excludes the self-only heals and wards it never counted.
@@ -491,7 +491,7 @@ function TS:CardBack(card, holder)
         local L = def and def.ladder and TS.LADDERS[def.ladder]
         if L then
             out.facts[#out.facts + 1] = "Tier " .. def.rung .. " of " .. #L.steps
-                .. (L.steps[def.rung + 1] and (" · next at " .. L.steps[def.rung + 1] .. " " .. L.what) or " · the top tier")
+                .. (L.steps[def.rung + 1] and (" · next at " .. L.steps[def.rung + 1] .. " " .. (L.short or L.what)) or " · the top tier")
         end
         if run then
             local minutes = math.floor(((run.stop or 0) - (run.start or 0)) / 60 + 0.5)
