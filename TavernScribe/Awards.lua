@@ -642,10 +642,15 @@ function TS:ComputeAwardsInScope(run)
         end
         return names, v
     end
-    local dmgNames, dmg = leaders("damage", "dmg", nil, " damage")
-    local dmgWho = dmgNames[1]
+    -- (0.45) damage and healing per second by role (RoleCards.lua); the older total cards only where those
+    -- can't be judged (no one to compare with and no raid number)
     for _, m in pairs(run.members) do m.stats.healOthers = TS.HealForOthers and TS.HealForOthers(m) or m.stats.heal end
-    leaders("healing", "healOthers", function(m) return HEALERS[m.class] end, " healing", "heal")
+    local roleDmg, roleHeal = false, false
+    if meter and self.AwardRoleCards then roleDmg, roleHeal = self:AwardRoleCards(run, add, trust, fmt) end
+    local dmgNames, dmg
+    if roleDmg then dmgNames, dmg = tops(run, "dmg") else dmgNames, dmg = leaders("damage", "dmg", nil, " damage") end
+    local dmgWho = dmgNames[1]
+    if not roleHeal then leaders("healing", "healOthers", function(m) return HEALERS[m.class] end, " healing", "heal") end
     -- the tanking card goes to whoever actually tanked the run (damage taken alone doesn't make a tank);
     -- (0.41) dying no longer rules it out: enduring the punishment is the deed
     leaders("tank", "taken", function(m) return self:VoteRole(run, m.name or "") == "tank" end, " damage taken")
@@ -998,6 +1003,15 @@ function TS:ComputeAwardsInScope(run)
     --   3. the company's own card
     --   4. the rest by worth, two each (a third if Rare or better); routine cards shown in recent runs rest
     -- No hard limit on how many: the tale's card strip pages.
+    local bestRate = {}
+    for _, c in ipairs(cand) do
+        if c.c == "bringdown" or c.c == "cleansweep" then
+            local o = bestRate[c.who]
+            if not o then bestRate[c.who] = c
+            elseif (c.q or 1) > (o.q or 1) then o.spare = true; bestRate[c.who] = c
+            else c.spare = true end
+        end
+    end
     local picked, count, seen, chosen = {}, {}, {}, {}
     run.recorded = {}
     local function bucketOf(c) return c.by and "shared" or c.who end
@@ -1010,7 +1024,10 @@ function TS:ComputeAwardsInScope(run)
     local unique = {}
     for _, c in ipairs(cand) do
         local key = c.c .. "|" .. c.who
-        if not seen[key] then seen[key] = true; unique[#unique + 1] = c end
+        if not seen[key] then
+            seen[key] = true
+            if c.spare then c.spare = nil; c.rec = true; run.recorded[#run.recorded + 1] = c else unique[#unique + 1] = c end
+        end
     end
     -- (0.42) and the run's leader on each measured award (most damage, healing, damage tanked; most interrupts,
     -- cleanses, purges): resting hid the real leader while a smaller number was shown in its place

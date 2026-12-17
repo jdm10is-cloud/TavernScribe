@@ -22,20 +22,20 @@ local HONOR  = { votes = { Bulwark = true, Oathkeeper = true, Guardian = true, S
 local SOLDIER = { votes = { Bulwark = true, Tactician = true, Oathkeeper = true, Trailblazer = true },
                   cards = { tank = true, kicks = true, deathless = true, controlledchaos = true, comeback = true } }
 local SPIRIT = { votes = { Pillar = true, Saint = true, Kindred = true, Mender = true },
-                 cards = { healing = true, dispels = true, windfury = true, totems = true, deathless = true } }
+                 cards = { healing = true, upright = true, dispels = true, windfury = true, totems = true, deathless = true } }
 local GOSSIP = { kinds = { luck = true }, votes = { Trailblazer = true, Hearthmate = true },
                  cards = { lootgoblin = true, repair = true, natural100 = true, lucky = true, newthreads = true, pharmacy = true, luckyidiot = true } }
-local COLD   = { votes = { Champion = true, Tactician = true }, cards = { damage = true, glasscannon = true, pull3 = true, pull4 = true, pull5 = true, lootgoblin = true } }
+local COLD   = { votes = { Champion = true, Tactician = true }, cards = { damage = true, bringdown = true, cleansweep = true, glasscannon = true, pull3 = true, pull4 = true, pull5 = true, lootgoblin = true } }
 local RECORD = { votes = { Delvemaster = true, Oathkeeper = true },
                  cards = { comeback = true, deathless = true, chain3 = true, chain4 = true, chain5 = true, controlledchaos = true, freshmeat = true } }
 TS.LENS_FAVORS = { warm = WARM, honor = HONOR, soldier = SOLDIER, spirit = SPIRIT, gossip = GOSSIP, cold = COLD, record = RECORD }
 TS.NARRATOR_FAVORS = {
     gryshka = WARM, allison = WARM, eitrigg = HONOR, thrall = HONOR, thrallRFC = HONOR,
-    felzerul = { votes = { Oathkeeper = true, Saint = true, Bulwark = true }, cards = { dispels = true, comeback = true, deathless = true, healing = true } },
-    nara = SPIRIT, nalpak = SPIRIT, rahauro = SPIRIT, cavindra = { votes = { Saint = true, Kindred = true, Oathkeeper = true }, cards = { healing = true, dispels = true, deathless = true, comeback = true } },
+    felzerul = { votes = { Oathkeeper = true, Saint = true, Bulwark = true }, cards = { dispels = true, comeback = true, deathless = true, healing = true, upright = true } },
+    nara = SPIRIT, nalpak = SPIRIT, rahauro = SPIRIT, cavindra = { votes = { Saint = true, Kindred = true, Oathkeeper = true }, cards = { healing = true, upright = true, dispels = true, deathless = true, comeback = true } },
     tranrek = GOSSIP, nogg = GOSSIP, mossmeld = GOSSIP,
-    dithers = { cards = { dispels = true, pharmacy = true, glasscannon = true, luckyidiot = true, controlledchaos = true, healing = true } },
-    neeru = { votes = { Champion = true, Maverick = true }, cards = { damage = true, glasscannon = true, pull3 = true, pull4 = true, pull5 = true, kicks = true } },
+    dithers = { cards = { dispels = true, pharmacy = true, glasscannon = true, luckyidiot = true, controlledchaos = true, healing = true, upright = true } },
+    neeru = { votes = { Champion = true, Maverick = true }, cards = { damage = true, bringdown = true, cleansweep = true, glasscannon = true, pull3 = true, pull4 = true, pull5 = true, kicks = true } },
 }
 
 -- A vote, or a card, suggests what the tale is about
@@ -50,7 +50,7 @@ TS.VOTE_THEMES = {
 }
 TS.CARD_THEMES = {
     windfury = "sharedStrength", totems = "sharedStrength", dispels = "preservation", healing = "preservation", pharmacy = "preservation",
-    tank = "endurance", repair = "endurance", comeback = "perseverance", damage = "triumph", kicks = "ingenuity", controlledchaos = "ingenuity",
+    tank = "endurance", repair = "endurance", comeback = "perseverance", damage = "triumph", bringdown = "triumph", cleansweep = "triumph", upright = "preservation", kicks = "ingenuity", controlledchaos = "ingenuity",
     natural100 = "fortune", lucky = "fortune", lootgoblin = "fortune", newthreads = "fortune", luckyidiot = "fortune", badluck = "misfortune",
     floor = "misfortune", probation = "misfortune", gravity = "misfortune", lava = "misfortune", glasscannon = "haste",
     familiar = "fellowship", partners = "fellowship", rideordie = "fellowship", freshmeat = "growth",
@@ -69,8 +69,12 @@ TS.TITLE_PAIRS = {
     { vote = "Pillar", card = "totems", titles = { "The Strength We Share" } },
     { vote = "Saint", card = "dispels", titles = { "A Light Against Corruption" } },
     { vote = "Saint", card = "healing", titles = { "The Light That Remained" } },
+    { vote = "Saint", card = "upright", titles = { "The Light That Remained" } },
     { vote = "Mender", card = "healing", titles = { "The Steady Hand" } },
+    { vote = "Mender", card = "upright", titles = { "The Steady Hand" } },
     { vote = "Champion", card = "damage", titles = { "The Champion's Due" } },
+    { vote = "Champion", card = "bringdown", titles = { "The Champion's Due" } },
+    { vote = "Champion", card = "cleansweep", titles = { "The Champion's Due" } },
     { vote = "Kindred", card = "familiar", titles = { "Bound by Battle" } },
     { vote = "Kindred", card = "partners", titles = { "Bound by Battle" } },
     { vote = "Kindred", card = "rideordie", titles = { "Bound by Battle" } },
@@ -219,7 +223,7 @@ TS.MOTIF_ALTS = {
           any = { "Whatever the temple dreams of, it dreams a little less of victory tonight." } },
     },
     ["Maraudon"] = {
-        { key = "renewal", idea = "renewal", kinds = { "heal" }, cards = { "dispels", "healing" }, lenses = { "spirit", "warm" },
+        { key = "renewal", idea = "renewal", kinds = { "heal" }, cards = { "dispels", "healing", "upright" }, lenses = { "spirit", "warm" },
           open = { "Maraudon had been a garden once, before grief and poison took it." },
           middle = { "Even down there, between the crystals and the rot, things were still trying to grow." },
           heal = { "Nothing grows back in a day. But [P] kept the company whole, and that is how renewal begins." },
@@ -242,7 +246,7 @@ TS.MOTIF_ALTS = {
           any = { "The city has outlasted every army that came for it. It did not outlast this company." } },
     },
     ["Blackrock Depths"] = {
-        { key = "industry", idea = "ambition and industry", kinds = { "fight" }, cards = { "damage", "pull3", "pull4", "pull5" }, lenses = { "cold", "soldier" },
+        { key = "industry", idea = "ambition and industry", kinds = { "fight" }, cards = { "damage", "bringdown", "cleansweep", "pull3", "pull4", "pull5" }, lenses = { "cold", "soldier" },
           open = { "The Dark Iron built forges where other people build homes. Ambition burns hot down there." },
           middle = { "Hammers rang in the dark, and every one of them was making a weapon." },
           fight = { "The Dark Iron make weapons by the thousand. None of them did more work that day than [P]." },
@@ -256,7 +260,7 @@ TS.MOTIF_ALTS = {
           fight = { "[P] learned what the school had to teach, and then taught it something back." } },
     },
     ["Wailing Caverns"] = {
-        { key = "awakening", idea = "awakening", kinds = { "heal" }, cards = { "healing", "dispels" },
+        { key = "awakening", idea = "awakening", kinds = { "heal" }, cards = { "healing", "upright", "dispels" },
           open = { "The druids of the Fang went to sleep to dream the Barrens green. Someone has to wake them." },
           middle = { "The caverns hummed with the sound of dreamers who would not wake." },
           heal = { "In a place made of bad dreams, [P] kept the company waking." },
@@ -396,7 +400,7 @@ TS.CONTRAST_CLOSE = {
     gossip = { "Now, nobody's saying [P] didn't pull [HIS] weight. But the guild's word was [VOTELOW], and the guild doesn't hand those out for nothing." },
 }
 -- what someone's best card says they were good at
-TS.STRENGTH_WORDS = { damage = "strength", glasscannon = "strength", pull3 = "strength", pull4 = "strength", pull5 = "strength",
+TS.STRENGTH_WORDS = { damage = "strength", bringdown = "strength", cleansweep = "strength", upright = "healing", glasscannon = "strength", pull3 = "strength", pull4 = "strength", pull5 = "strength",
     healing = "healing", dispels = "cleansing", tank = "endurance", repair = "endurance", kicks = "quick hands", windfury = "wind",
     totems = "totems", lootgoblin = "luck", natural100 = "luck", lucky = "luck" }
 -- the guild's word, said plainly
@@ -407,11 +411,16 @@ TS.VOTE_WORDS = { Reckless = "reckless", Grumbler = "a grumbler", Burden = "a bu
 -- the contrasts with titles of their own
 TS.CONTRAST_TITLES = {
     { card = "damage", vote = "Reckless", titles = { "Fury Without Rein" } },
+    { card = "bringdown", vote = "Reckless", titles = { "Fury Without Rein" } },
+    { card = "cleansweep", vote = "Reckless", titles = { "Fury Without Rein" } },
     { card = "healing", vote = "Grumbler", titles = { "Grace Without Patience" } },
+    { card = "upright", vote = "Grumbler", titles = { "Grace Without Patience" } },
     { card = "tank", vote = "Oathbreaker", titles = { "The Shield and the Broken Word" } },
     { card = "lootgoblin", vote = "Burden", titles = { "Fortune's Unlikely Favorite" } },
     { card = "windfury", vote = "Slowfoot", titles = { "Strength Worth Waiting For" } },
     { card = "damage", vote = "Fledgling", titles = { "Untempered Steel" } },
+    { card = "bringdown", vote = "Fledgling", titles = { "Untempered Steel" } },
+    { card = "cleansweep", vote = "Fledgling", titles = { "Untempered Steel" } },
 }
 
 ------------------------------------------------------------------------

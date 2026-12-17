@@ -239,6 +239,45 @@ local RAID_MARK = {
     k_secondhelp = 700000, k_dividends = 265000, k_goingaround = 300000, k_cleancuts = 870000,
     k_kitchenfire = 370000, k_roughedges = 80000, k_walkitoff = 7000,
 }
+-- (0.45) each raid's own Legendary number, from public logs of that raid (about 1 run in 10 reaches it). A card
+-- not listed for a raid keeps the general raid number above.
+local RAID_TIERS = {
+    hyjal = {
+        k_dotouch = 130000, k_nightlights = 1400000, k_bearclaws = 500000, k_catscratch = 1300000,
+        k_roots = 4, k_bearneeds = 120000, k_bigbites = 170000, k_indoorvoice = 29000, k_keepwater = 92,
+        k_backonshift = 7, k_airmail = 670, k_longreceipts = 240000, k_longfuse = 1000000,
+        k_shortstride = 120, k_batteries = 31000, k_arcane = 2800000, k_ovenruns = 530000,
+        k_stillcooking = 160000, k_livestock = 2, k_shock = 420000, k_choir = 86000, k_clearaisle = 6,
+        k_openseating = 14000, k_secondhelp = 1300000, k_dividends = 320000, k_goingaround = 430000,
+        k_libraryvoice = 7, k_overthere = 7, k_reserved = 390, k_prepshift = 77, k_cleancuts = 680000,
+        k_loosechange = 46, k_steppedout = 38, k_eyesshut = 2, k_firmfooting = 8, k_livewire = 1300000,
+        k_fasthands = 70, k_family = 73, k_ontap = 24, k_kitchenfire = 530000, k_timeout = 6,
+        k_roughedges = 210000, k_comingthrough = 45,
+    },
+    barrow = {
+        k_dotouch = 110000, k_nightlights = 1100000, k_bearclaws = 300000, k_catscratch = 840000,
+        k_roots = 12, k_bearneeds = 72000, k_bigbites = 170000, k_indoorvoice = 18000, k_keepwater = 94,
+        k_backonshift = 3, k_airmail = 530, k_longreceipts = 220000, k_longfuse = 610000,
+        k_shortstride = 410, k_batteries = 22000, k_arcane = 1600000, k_ovenruns = 330000,
+        k_stillcooking = 140000, k_livestock = 18, k_shock = 370000, k_choir = 9500, k_clearaisle = 2,
+        k_thinkover = 6, k_secondhelp = 840000, k_dividends = 240000, k_goingaround = 270000,
+        k_libraryvoice = 7, k_overthere = 7, k_reserved = 250, k_prepshift = 74, k_cleancuts = 780000,
+        k_loosechange = 29, k_steppedout = 14, k_firmfooting = 11, k_livewire = 860000, k_fasthands = 70,
+        k_family = 65, k_ontap = 13, k_kitchenfire = 340000, k_timeout = 7, k_shortcontract = 4,
+        k_roughedges = 110000, k_comingthrough = 30,
+    },
+    onyxia = {
+        k_dotouch = 80000, k_nightlights = 200000, k_bearclaws = 130000, k_catscratch = 520000,
+        k_bearneeds = 20000, k_bigbites = 40000, k_indoorvoice = 4700, k_keepwater = 99, k_backonshift = 2,
+        k_airmail = 110, k_longreceipts = 70000, k_longfuse = 290000, k_shortstride = 81,
+        k_batteries = 26000, k_arcane = 720000, k_ovenruns = 130000, k_icepicks = 60000,
+        k_stillcooking = 42000, k_shock = 110000, k_openseating = 17000, k_secondhelp = 230000,
+        k_afterhours = 6, k_dividends = 29000, k_goingaround = 120000, k_reserved = 93, k_prepshift = 78,
+        k_cleancuts = 150000, k_steppedout = 6, k_firmfooting = 8, k_livewire = 130000, k_fasthands = 73,
+        k_family = 63, k_ontap = 6, k_kitchenfire = 300000, k_roughedges = 61000, k_comingthrough = 16,
+        k_walkitoff = 4900,
+    },
+}
 local RAID_UNKNOWN = 20       -- no real raid number: this many times the dungeon Legendary
 local HS_RAID_MARK20 = 200000 -- House Special Legendary for a 20-player raid
 local function nice(x)
@@ -269,6 +308,22 @@ for _, d in ipairs(D) do
             d.raidSteps = times(d.steps, more and 2 or 1)
         end
         if d.castSteps then d.raidCastSteps = times(d.castSteps, 2) end
+        for raid, marks in pairs(RAID_TIERS) do
+            local top = marks[d.id]
+            if top then
+                local t
+                if d.amount then t = ladder(top)
+                elseif d.up then   -- uptime: the same gaps under the new top
+                    t = {}
+                    for i = 1, 5 do t[i] = math.max(1, top - (d.steps[5] - d.steps[i])) end
+                else               -- counts: 10, 25, 42, 65 and 100 percent, never below one
+                    t = {}
+                    for i = 1, 5 do t[i] = math.max(1, math.ceil(top * SHAPE[i] - 1e-9)) end
+                end
+                d.tiers = d.tiers or {}
+                d.tiers[raid] = t
+            end
+        end
     end
 end
 -- (0.44.24) a raid: its instance type says so, or (old runs saved without one) more than 5 were listed
@@ -285,9 +340,12 @@ end
 function TS.ClassStepsFor(d, run, level)
     local raid = d.raidSteps and TS.ClassRunIsRaid(run)
     local steps = raid and d.raidSteps or d.steps
+    local key = raid and TS.RunRaidKey and TS.RunRaidKey(run)
+    local own = key and d.tiers and d.tiers[key]
+    if own then steps = own end
     if not steps or not d.amount or d.group then return steps end
     local f = 1
-    if raid and d.fn ~= "pullmax" and TS.RunRaidKey and TS.RunRaidKey(run) == "onyxia" then f = 0.6 end
+    if not own and key == "onyxia" and d.fn ~= "pullmax" then f = 0.6 end
     if level and level < 60 then f = f * math.max(0.2, level / 60) end
     if f == 1 then return steps end
     local out = {}

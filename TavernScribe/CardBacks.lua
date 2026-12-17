@@ -365,6 +365,8 @@ function TS:CardBack(card, holder)
     elseif card.c == "pharmacy" then
         out.rowsTitle = "Used in battle"
         for _, pr in ipairs(sortedPairs(m and m.stats and m.stats.consumBy)) do out.rows[#out.rows + 1] = { pr[1], pr[2] } end
+    elseif def and def.rate then
+        TS.RoleBack(card, out)
     elseif card.c == "healing" or card.c == "damage" then
         -- the run's own breakdown: the whole-session count when it was kept, else the fights read (never another run's).
         -- (0.40) Only what the card measures: healing excludes the self-only heals and wards it never counted.

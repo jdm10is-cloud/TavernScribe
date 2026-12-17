@@ -278,6 +278,12 @@ equal creative attention; a negative portrait uses the class fantasy against the
 - Raid tales name bosses and loot from the record. A night that stops before the last boss is told as progress, unless the player chose the lost battle.
 - Unfinished-run popup: at once after leaving the group, after two minutes outside otherwise; never in combat.
 
+## Role cards (0.45.0)
+
+- Performance cards judge a role (damage, healer), never a class, per second, against others in that role in the run.
+  Bosses and trash are read apart for damage. Legendary stays attainable (raid marks in `RoleCards.lua`).
+- Tank cards wait until the game is shown to let add-ons read threat or dodges.
+
 ## Backlog
 - Testimony in tales: attributed as one person's view, kept apart from recorded evidence and narrator
   interpretation. Private journal entries never.

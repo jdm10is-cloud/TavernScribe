@@ -2208,6 +2208,8 @@ function Plan:writeDeeds()
     local threadOf = {}
     for _, t in ipairs(self.threads) do
         threadOf[t.name .. "|" .. (THREAD_CARD[t.key] or "")] = true
+        if t.key == "blade" then threadOf[t.name .. "|bringdown"], threadOf[t.name .. "|cleansweep"] = true, true end
+        if t.key == "patience" or t.key == "risen" then threadOf[t.name .. "|upright"] = true end
         if t.key == "risen" then threadOf[t.name .. "|floor"] = true end -- their falls are already in the passage
     end
     local regularThread = false
@@ -2256,7 +2258,7 @@ function Plan:writeDeeds()
                 local his = (tm.sex == 3) and "her" or "his"
                 line = self:fill(self:pick(TS.LINKS.wind), m):gsub("%[TOP%]", TS.first(top)):gsub("%[TOPHIS%]", his)
                 -- the top hitter's own damage card is told by this line
-                for _, d in ipairs(self.run.cards or {}) do if d.c == "damage" and d.who == top then toldCard[d] = true; told[top] = true end end
+                for _, d in ipairs(self.run.cards or {}) do if (d.c == "damage" or d.c == "bringdown" or d.c == "cleansweep") and d.who == top then toldCard[d] = true; told[top] = true end end
             elseif top == c.who then
                 line = self:fill(self:pick(TS.LINKS.windSelf), m)
             else

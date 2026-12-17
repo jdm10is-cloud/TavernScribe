@@ -434,7 +434,7 @@ function UI.CardTooltip(f)
     if copies and #copies > 1 then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Earned " .. #copies .. " times", 1, 0.82, 0)
-        local best, total, numeric = nil, 0, not def.ladder and card.c ~= "repair"
+        local best, total, numeric = nil, 0, not def.ladder and not def.rate and card.c ~= "repair"
         local shared, legacyBest = 0, nil
         for _, c in ipairs(copies) do
             local v = TS.StatNumber(c)

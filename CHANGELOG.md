@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.45.0
+
+- **Cards by role, not class.** Damage dealers: **Bring It Down** (damage per second on bosses) and **Clean Sweep** (damage per second on trash). Healers: **Everyone's Upright** (healing per second on others). Each is rated against others in the same role in that run, and the back shows the gap from their average and the boss/trash split.
+- Legendary marks per second in raids (bosses / trash / healing): Hyjal 680/650/500, Barrow Deeps 750/600/530, Onyxia 660/600/310, scaled by level below 60. No Legendary for these cards in dungeons yet.
+- A damage dealer shows the better of the two damage cards; the other is kept in the record. Without a clear boss/trash split, Clean Sweep covers the whole run. A lone 5-man healer keeps the old healing card.
+- **Tanks keep the current card.** The planned tank cards wait on `/ts meters` showing whether threat and dodges can be read.
+- **Class card steps are set per raid** (Hyjal, Barrow Deeps, Onyxia) from Warcraft Logs, replacing the 0.44.25/27 raid marks there. Dungeons unchanged.
+- **Another Telling:** `<` `>` arrows flip through voices, with a line under each saying how that narrator talks.
+- `/ts meters` also lists combat actions per unit, tests whether threat can be read, and shows which fights were marked as bosses.
+
 ## 0.44.28
 
 - **Hyjal Summit is harder** (white / green / blue / purple / orange): damage 700k/1.4M/2.2M/3.2M/4.5M; healing 600k/1.2M/2M/2.9M/4M; damage taken 500k/1M/1.7M/2.5M/3.5M; potions and bandages 4/9/16/26/40.

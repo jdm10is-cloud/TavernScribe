@@ -71,6 +71,9 @@ unitFrame:SetScript("OnEvent", function(_, event, unit, a, b, c)
             P.ucombat = P.ucombat + 1
             if issecret(a) or issecret(c) then P.ucombatSecret = P.ucombatSecret + 1; return end
             addUnique(P.ucombatActions, tostring(a), 10)
+            local key = tostring(unit) .. " " .. tostring(a)
+            P.swings = P.swings or {}
+            P.swings[key] = (P.swings[key] or 0) + 1
         end
     end)
 end)
@@ -334,6 +337,25 @@ function TS:ReportMeters()
     add("== Unit combat (hits and heals on you + party) ==")
     add("Seen: " .. P.ucombat .. ", hidden: " .. P.ucombatSecret .. ", kinds: " .. list(P.ucombatActions))
     add("")
+    do   -- (0.45) can the tank cards be built? avoided swings per unit, and whether threat can be read
+        local parts = {}
+        for k, n in pairs(P.swings or {}) do parts[#parts + 1] = k .. " " .. n end
+        table.sort(parts)
+        add("Per unit: " .. (#parts > 0 and table.concat(parts, ", ") or "nothing yet"))
+        if not UnitDetailedThreatSituation then add("Threat: no UnitDetailedThreatSituation on this client")
+        else
+            local ok, tanking, status, pct, raw, value = pcall(UnitDetailedThreatSituation, "player", "target")
+            local function show(v) if issecret(v) then return "hidden" end return tostring(v) end
+            add("Threat on my target (run this in a fight): " .. (ok and ("tanking " .. show(tanking) .. ", status " .. show(status) .. ", percent " .. show(pct) .. ", value " .. show(value)) or "blocked"))
+        end
+        local run = self.run
+        if run then
+            local n = 0
+            for _ in pairs(run.bossFights or {}) do n = n + 1 end
+            add("Boss fights marked this run: " .. n .. (run.splitUnsure and " (some could not be marked)" or ""))
+        end
+        add("")
+    end
     add("== Damage meter, read now ==")
     local now = {}
     local ok, s = pcall(readDamageMeter, now)
