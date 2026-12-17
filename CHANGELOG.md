@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.7
+- **Bring It Down and Clean Sweep backs show only their own number.** Bring It Down's back lists only the damage per second on bosses (boss-fight damage over the combined boss time); Clean Sweep's lists only the damage per second between bosses (or every fight, when the bosses couldn't be told apart). Each keeps its own comparison with the other damage dealers and its next-tier line. Before, both backs listed both rows plus all fights. Same on tale copies and Collection copies, old copies included when their run is still in the history. Calculations, eligibility and awards are unchanged, and the run's full boss / between-boss numbers are still saved.
+- Saved data: unchanged.
+
 ## 0.45.6 (Ragefire Chasm patch: showcase, card backs, Odile's tale)
 - **A Common Bring It Down or Clean Sweep stays out of the tale.** When the holder fell below the others in their role, the card is still earned and kept in the Collection, but it is no longer shown under the tale. Clean Sweep and Bring It Down stay separate cards.
 - **Nobody Called the Spirit Healer is always shown once under the tale** when earned. It used to lose the one group-card slot to another group card (in Ragefire, No Time to Drink).

@@ -207,11 +207,21 @@ function TS.RoleBack(card, out, run, holder)
     if k.at and TS.QUALITY[k.col] then
         out.facts[#out.facts + 1] = TS.QUALITY[k.col].name .. " from " .. TS.FormatNumber(k.at)
     end
-    local rows = { { "On bosses", k.boss }, { "Between bosses", k.trash }, { "All fights", k.all } }
+    -- (0.45.7) each damage card shows only its own number: Bring It Down the boss DPS, Clean Sweep the
+    -- between-boss DPS (or every fight, when bosses couldn't be told apart). The other rows repeated the
+    -- sister card. rk keeps all three (the run's breakdown); only the back stops listing them.
     if card.c ~= "upright" then
-        out.rowsTitle = "Damage per second"
-        for _, r in ipairs(rows) do
-            if r[2] then out.rows[#out.rows + 1] = { r[1], r[2], nil, TS.FormatNumber(r[2]), "" } end
+        local row
+        if card.c == "bringdown" then
+            row = { "On bosses", k.boss or v }
+        elseif k.trash or k.boss or tostring(card.st or ""):find("trash", 1, true) then
+            row = { "Between bosses", k.trash or v }
+        else
+            row = { "All fights", k.all or v }
+        end
+        if row[2] and row[2] > 0 then
+            out.rowsTitle = "Damage per second"
+            out.rows[#out.rows + 1] = { row[1], row[2], nil, TS.FormatNumber(row[2]), "" }
         end
     end
     return out
