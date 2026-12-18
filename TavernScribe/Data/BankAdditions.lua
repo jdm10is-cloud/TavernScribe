@@ -1183,6 +1183,27 @@ local function resolve(path, create)
     return node
 end
 
+-- (0.45.10) Register narrator variants: entries { narrator, "TS.path.to.shared.list", { lines } }. Returns how many
+-- lines were registered; an entry whose path isn't a list of lines is named in skipped.
+function TS.RegisterVoiceVariants(entries, skipped)
+    TS.VOICE_POOLS = TS.VOICE_POOLS or setmetatable({}, { __mode = "k" })
+    local n = 0
+    for _, e in ipairs(entries or {}) do
+        local list = type(e[2]) == "string" and resolve(e[2], false)
+        if list and list[1] ~= nil and type(e[1]) == "string" and type(e[3]) == "table" and #e[3] > 0 then
+            local reg = TS.VOICE_POOLS[list] or {}
+            TS.VOICE_POOLS[list] = reg
+            reg[e[1]] = reg[e[1]] or {}
+            local have = {}
+            for _, x in ipairs(reg[e[1]]) do have[x] = true end
+            for _, x in ipairs(e[3]) do if type(x) == "string" and not have[x] then reg[e[1]][#reg[e[1]] + 1] = x; have[x] = true; n = n + 1 end end
+        elseif skipped then
+            skipped[#skipped + 1] = tostring(e[1]) .. "@" .. tostring(e[2])
+        end
+    end
+    return n
+end
+
 function TS:ApplyBankAdditions()
     if TS.bankApplied then return end
     TS.bankApplied = true
@@ -1222,6 +1243,9 @@ function TS:ApplyBankAdditions()
             skipped[#skipped + 1] = e[1]
         end
     end
-    TS.bankStats = { added = added, retired = retired, skipped = skipped }
+    -- (0.45.10) a narrator's own variants for a shared line: { narrator, path, lines }, kept apart from the shared list
+    -- (the planner's pick prefers them in that narrator's voice; see Plan:voicePool)
+    local voiced = TS.RegisterVoiceVariants(TS.VOICE_VARIANTS, skipped)
+    TS.bankStats = { added = added, retired = retired, skipped = skipped, voiced = voiced }
 end
 TS:ApplyBankAdditions()

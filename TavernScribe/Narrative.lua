@@ -93,9 +93,25 @@ function Plan:gated(list)
     end
     return any and out or list
 end
+-- (0.45.10) A narrator's own variants for a shared line (TS.VOICE_VARIANTS, Data/VoiceVariants.lua), found by the
+-- shared list itself: "magni" for every telling in Magni's voice, "magni:rival" for a rival telling only (preferred).
+-- Three times in four the narrator's own; otherwise the shared lines, so a narrator doesn't say it the same way
+-- every time. Nothing registered: the shared list, as before.
+function Plan:voicePool(list)
+    local reg = TS.VOICE_POOLS and TS.VOICE_POOLS[list]
+    if not reg or not self.narratorKey then return list end
+    local own = (self.retellAttitude == "rival" and reg[self.narratorKey .. ":rival"]) or reg[self.narratorKey]
+    if not own or #own == 0 then return list end
+    if self.r() < 0.75 then return own end
+    return list
+end
 function Plan:pick(list)
     if type(list) ~= "table" or #list == 0 then return nil end
+    local ownFact = self:ownFactPool() == list
+    list = self:voicePool(list)
     list = self:gated(list)
+    if #list == 0 then return nil end
+    if not ownFact then list = self:dropToldFacts(list) end
     if #list == 0 then return nil end
     if self.serious then
         local plain = {}
@@ -121,10 +137,34 @@ function Plan:pick(list)
 end
 -- Which idea a line expresses ("the healer kept them alive", "nothing got past the tank"...): the same idea is
 -- said once a tale, however it's worded, and an idea used in many recent tales is rested a while
+-- (0.45.10: matched without regard to case, so "No one fell" and "no one fell" are one idea)
 local function conceptOf(line)
+    local low = line:lower()
     for key, pats in pairs(TS.CONCEPTS or {}) do
-        for _, p in ipairs(pats) do if line:find(p, 1, true) then return key end end
+        for _, p in ipairs(pats) do if low:find(p:lower(), 1, true) then return key end end
     end
+end
+-- (0.45.10) A fact of the record ("nobody died") is told once a tale. Once said, other lines saying it are left
+-- out, and a beat whose every choice would say it again is left out whole (pick returns nothing).
+TS.ONCE_FACTS = TS.ONCE_FACTS or { noneFell = true }
+-- The narrator's own line for it (a voice's "nobody died", rival or not) is the one told: shared lines saying the
+-- same give way to it, wherever they come first. An opening whose every choice says it keeps one (a tale needs its
+-- opening); then the narrator's own line is still told, the one place two can meet.
+function Plan:ownFactPool()
+    if self.deaths ~= 0 or not self.np then return nil end
+    local p = self:say("deaths", "none")
+    return type(p) == "table" and p[1] and p or nil
+end
+function Plan:dropToldFacts(list)
+    local reserved = self:ownFactPool() and not (self.concepts and self.concepts.noneFell) and { noneFell = true } or nil
+    if not self.concepts and not reserved then return list end
+    local keep, dropped = {}, false
+    for _, l in ipairs(list) do
+        local c = conceptOf(untag(l))
+        if c and TS.ONCE_FACTS[c] and ((self.concepts and self.concepts[c]) or (reserved and reserved[c])) then dropped = true else keep[#keep + 1] = l end
+    end
+    if dropped and #keep == 0 and reserved and not (self.concepts and self.concepts.noneFell) and tostring(self.cpath or ""):find("^open") then return list end
+    return dropped and keep or list
 end
 function Plan:conceptOK(line, strict)
     local c = conceptOf(line)
@@ -156,6 +196,7 @@ end
 -- like pick, but for a line the tale can do without: nothing is said if every choice repeats an idea
 function Plan:pickOptional(list)
     if type(list) ~= "table" then return nil end
+    list = self:voicePool(list)
     local ok = {}
     for _, l in ipairs(list) do if self:conceptOK(untag(l)) then ok[#ok + 1] = l end end
     if #ok == 0 then return nil end
@@ -185,10 +226,16 @@ function Plan:pickRaw0(list)
             return line
         end
     end
+    -- (0.45.10) every choice was told recently: the one told longest ago, so two tales in a row don't share a line
+    -- when the list has another
+    local age = {}
+    for i, l in ipairs(TS.db.recentList or {}) do age[l] = i end
+    local best, bestAge
     for i = 0, #list - 1 do
         local line = list[(start + i - 1) % #list + 1]
-        if not self.used[line] then self.used[line] = true; return line end
+        if not self.used[line] and (not best or (age[line] or 0) < bestAge) then best, bestAge = line, age[line] or 0 end
     end
+    if best then self.used[best] = true; return best end
     return list[start]
 end
 
@@ -203,6 +250,11 @@ local function remember(lines)
     db.recent = db.recent or {}
     db.recentList = db.recentList or {}
     for line in pairs(lines) do
+        -- (0.45.10) a line told again moves to the end: its older entry would otherwise age out and clear it from
+        -- db.recent while it is still among the newest, letting it back into the very next tale
+        if db.recent[line] then
+            for i = #db.recentList, 1, -1 do if db.recentList[i] == line then table.remove(db.recentList, i) end end
+        end
         db.recent[line] = TS.now()
         table.insert(db.recentList, line)
     end
@@ -1497,6 +1549,9 @@ end
 -- a place reads differently depending on which side you came from: "settingHorde" lines join the pool
 function Plan:withFaction(prof, key)
     if self.retellAttitude == "unknown" then return prof[key] end
+    -- (0.45.10) the narrator's own variants, when it has them, stand in for the shared and faction lines
+    local voiced = prof[key] and self:voicePool(prof[key])
+    if voiced and voiced ~= prof[key] then return voiced end
     local extra = prof[key .. (self.faction or "")]
     if not extra then return prof[key] end
     local pool = {}
@@ -2298,15 +2353,21 @@ function Plan:writeDeeds()
         end)
     end
     local maxCards = short and 1 or (self.brief and 2) or (self.form == "portrait" and 2) or (self.form == "military" and 3) or (self.length == "chronicle" and 5) or 4
+    -- (0.45.10) a role card (Clean Sweep, Bring It Down, Everyone's Upright) is held by everyone in the role, each at
+    -- their own rarity. Only the top copy can be told: when its holder's deed is already in the tale (their thread),
+    -- a lesser copy isn't told in its place.
+    local topCopy = TS.TopRoleCopies and TS.TopRoleCopies(self.run.cards) or {}
     for _, c in ipairs(cardList) do
         local def = TS.CARDS[c.c]
         if def and c.c == "deathless" and self.deaths == 0 then toldCard[c] = true end
+        if def and def.rate and topCopy[c.c] and topCopy[c.c] ~= c then toldCard[c] = true end
         if def and shown < maxCards and not toldCard[c] and not told[c.who] and not threadOf[(c.who or "") .. "|" .. c.c]
             and (c.who == "group" or self.members[c.who]) then
             told[c.who] = true
             local m = self.members[c.who]
             local title = TS:CardTitle(def, m and m.class)
             local lines = (c.c == "pharmacy" and TS.IDENTITY.PHARMACY) or TS.CARD_LINES[c.c] or TS.CARD_LINE_FALLBACK
+            lines = self:voicePool(lines) -- (0.45.10) before the copy below loses which list it was
             -- (0.40) a line that opens on the bare number ("34 cleanses. Poison and...") reads like a notice:
             -- the number goes inside the sentence instead, when the card has such a line
             do

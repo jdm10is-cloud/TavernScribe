@@ -17,7 +17,10 @@ local function lib(plan) return plan.clib end
 TS.CONCEPTS = TS.CONCEPTS or {}
 TS.CONCEPTS.noneFell = { "Nobody fell", "No losses", "came out again", "Not one of them fell", "Every one of them came back", "nobody dead",
     "no one had to be carried out", "took no one", "carried to a grave", "roll of the dead", "lost no one", "without a fall", "No one fell",
-    "none of the company fell", "No death appears", "returned without a death" }
+    "none of the company fell", "No death appears", "returned without a death",
+    -- (0.45.10) the other shipped ways of saying it
+    "no death", "nobody died", "no one died", "casualties", "left its body", "met the Spirit Healer", "none had to be carried",
+    "None of the Horde fell", "None of the Alliance fell", "every companion through", "Not one of them died" }
 TS.CONCEPTS.strangersBecame = { "as strangers", "barely knowing", "didn't know each other", "strangers into", "Strangers became",
     "had not fought together", "never fought beside", "Strangers make a company", "strangers at the gate" }
 TS.CONCEPTS.stayedBehind = { "who stayed", "who remained", "those who stayed", "ones who stayed" }

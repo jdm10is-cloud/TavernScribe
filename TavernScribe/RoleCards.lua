@@ -227,6 +227,21 @@ function TS.RoleBack(card, out, run, holder)
     return out
 end
 
+-- (0.45.10) The one copy of each role card a tale may tell: highest rarity, then the higher number, then the name.
+function TS.TopRoleCopies(cards)
+    local top = {}
+    for _, c in ipairs(cards or {}) do
+        local def = TS.CARDS[c.c]
+        if def and def.rate and c.who and c.who ~= "group" then
+            local b = top[c.c]
+            local q, v = tonumber(c.q) or 1, tonumber(c.v) or 0
+            local bq, bv = b and (tonumber(b.q) or 1), b and (tonumber(b.v) or 0)
+            if not b or q > bq or (q == bq and (v > bv or (v == bv and tostring(c.who) < tostring(b.who)))) then top[c.c] = c end
+        end
+    end
+    return top
+end
+
 -- their lines in a tale (no "the most": several people can hold one)
 if TS.CARD_LINES then
     TS.CARD_LINES.bringdown = { "[P] hit the big ones hard: [ST].", "When a boss stood in the way, [P] answered with [ST]." }

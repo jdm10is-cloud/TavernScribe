@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.10 (one deed per card, one "nobody died" per tale, narrator variants)
+- **A shared role card is told for its best holder only.** Everyone in a role holds their own Clean Sweep, Bring It Down or Everyone's Upright, each at its own rarity. A tale now tells only the top copy (highest rarity, then the higher number, then the name). When that holder's deed is already in the tale through their signature-ability thread, no lesser copy is told in its place. Before, the tale skipped Fizban's Epic Clean Sweep (already told as his Fireball) and told Chomp's Uncommon copy instead.
+- **"Nobody died" is said once a tale.** More of the shipped ways of saying it are recognised as the same fact ("Nobody died", "No Horde casualties", "No spirit left its body", "no death to interrupt the journey", "None of the Horde fell"...), matched without regard to case. Once said, other lines saying it are left out, and a beat with nothing else to say is skipped. When the narrator has its own line for it (a rival's "None of the Horde fell..."), shared lines give way to that one.
+- **No line in two tales in a row.** A line told again now counts as newly told. Before, an older copy aging out of the recent-lines list cleared the newer one, so a line could return in the next tale. When every choice for a beat was told recently, the one told longest ago is used.
+- **Narrators can have their own variants of shared lines** (new Data/VoiceVariants.lua, empty for now): `{ narrator, path to the shared list, { lines } }`, with `narrator:rival` for rival tellings only. In that voice the tale uses them three times in four. Nothing registered, nothing changes.
+- Saved data: unchanged (the recent-lines list keeps its shape).
+
 ## 0.45.9 (rival voices in short retells)
 - **A short retell by a rival voice still sounds like one.** When a brief telling, an anecdote or a satire is told by a voice of the other faction, it ends with one of that voice's own rival lines about how the run ended (its verdict when the run calls for one, else its sign-off). The line goes inside the closing passage, so passage counts and length limits are unchanged, and it is added once. The incident told and its facts are unchanged. Ally, neutral and unknown-faction tellings, and automatic tellings, are unchanged.
 - **Rageroar's picker entry reads "Gatekeeper Rageroar (Timbermaw Hold)"** (it said Azshara). He is still Blackmaw Hold's voice.
