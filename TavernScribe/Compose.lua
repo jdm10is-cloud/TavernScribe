@@ -1644,6 +1644,8 @@ end
 
 function Beat.close(self, T, F)
     self.inClose = true
+    -- (0.45.12) a picker voice's own confirmed line, before the ending
+    if self.retellPickerBeat then self:retellPickerBeat() end
     local idea = T.idea
     local stake = self.np and self.np.focus and self.np.focus.bosses and #self.np.focus.bosses > 0
     -- the verdict ends the tale when the tale is about the run itself and the narrator has a stake in it (or the
@@ -1915,10 +1917,10 @@ function Plan:retellRivalMark()
     end
     self.retellMarkTold = told
 end
-function Beat.sfClose(self) self.inClose = true; sfBeat(self, "close"); self:retellRivalMark() end
+function Beat.sfClose(self) self.inClose = true; sfBeat(self, "close"); if self.retellPickerBeat then self:retellPickerBeat() end; self:retellRivalMark() end
 function Beat.sfSetup(self) sfBeat(self, "setup") end
 function Beat.sfContra(self) sfBeat(self, "contra") end
-function Beat.sfReverse(self) self.inClose = true; sfBeat(self, "reverse"); self:retellRivalMark() end
+function Beat.sfReverse(self) self.inClose = true; sfBeat(self, "reverse"); if self.retellPickerBeat then self:retellPickerBeat() end; self:retellRivalMark() end
 -- the run's outcome, when the contradiction hasn't already named the last boss
 function Beat.sfOutcome(self, T, F)
     if F.unfinished or not self.finalName or self:mentioned(self.finalName) then return end

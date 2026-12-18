@@ -653,7 +653,7 @@ function Plan:chooseNarrator()
         for _, c in ipairs(cands) do if c.key == want then self.narratorKey = c.key end end
         if not self.narratorKey and (want == "gryshka" or want == "allison") then self.narratorKey = want end
         -- (0.45.8) any of the 26 retell voices, whatever the dungeon or faction
-        if not self.narratorKey and TS.RetellRoster and TS:RetellRoster().set[want] and TS.NARRATORS[want] then self.narratorKey = want end
+        if not self.narratorKey and TS.RetellRoster and TS:RetellRoster().voice[want] and TS.NARRATORS[want] then self.narratorKey = want end
     end
     local roll = self.narratorKey and 0 or self.r() * total
     -- (0.43.1) a sealed tale's narrator is picked from the run id alone
