@@ -2344,7 +2344,7 @@ function Plan:writeDeeds()
     -- one card per person in the telling (the best one they earned); the central character's first,
     -- and fewer of the rest when the tale is about someone or something in particular
     local cardList = {}
-    for _, c in ipairs(self.run.cards or {}) do cardList[#cardList + 1] = c end
+    for _, c in ipairs(TS.TaleCards(self.run)) do cardList[#cardList + 1] = c end
     if self.central then
         table.sort(cardList, function(a, b)
             local ca, cb = a.who == self.central, b.who == self.central
@@ -2356,7 +2356,7 @@ function Plan:writeDeeds()
     -- (0.45.10) a role card (Clean Sweep, Bring It Down, Everyone's Upright) is held by everyone in the role, each at
     -- their own rarity. Only the top copy can be told: when its holder's deed is already in the tale (their thread),
     -- a lesser copy isn't told in its place.
-    local topCopy = TS.TopRoleCopies and TS.TopRoleCopies(self.run.cards) or {}
+    local topCopy = TS.TopRoleCopies and TS.TopRoleCopies(TS.TaleCards(self.run)) or {}
     for _, c in ipairs(cardList) do
         local def = TS.CARDS[c.c]
         if def and c.c == "deathless" and self.deaths == 0 then toldCard[c] = true end
@@ -2856,7 +2856,7 @@ function TS:NarrativeStoryInScope(run, opts)
     opts = type(opts) == "table" and opts or {}
     local kind = opts.kind or "company"
     local sig = "n7|" .. kind .. "|" .. (kind == "first" and "" or self:VoteSignature(run)) .. "|" .. (opts.shared and "shared" or (self.db.settings.narrator or "auto"))
-        .. "|" .. #(run.cards or {}) .. "|" .. tostring(opts.salt or "")
+        .. "|" .. #TS.TaleCards(run) .. "|" .. tostring(opts.salt or "")
     -- (0.41) the canonical tale: the company's judgment enriches the first telling, from the same plan (the same
     -- seed, narrator and form; a serious verdict may still reshape it, as the voting rules say) and keeps its title
     local canon = opts.canonOf

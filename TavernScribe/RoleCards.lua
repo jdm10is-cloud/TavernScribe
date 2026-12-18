@@ -242,6 +242,30 @@ function TS.TopRoleCopies(cards)
     return top
 end
 
+-- (0.45.13) The cards a tale shows: the run's own, plus (runs saved before 0.45.13) a role leader's copy that was
+-- set aside because its holder already had another damage card. Display only: saved awards are untouched.
+function TS.TaleCards(run)
+    local list = run and run.cards or {}
+    if not run or not run.recorded or #run.recorded == 0 then return list end
+    local have, extra = {}, nil
+    for _, c in ipairs(list) do have[(c.c or "") .. "|" .. tostring(c.who)] = true end
+    for _, c in ipairs(run.recorded) do
+        local def = TS.CARDS[c.c]
+        local key = tostring(c.c) .. "|" .. tostring(c.who)
+        if def and def.rate and c.head and c.who ~= "group" and run.members and run.members[c.who]
+            and (c.q or 1) > 1 and not have[key] then
+            extra = extra or {}
+            extra[#extra + 1] = c
+            have[key] = true
+        end
+    end
+    if not extra then return list end
+    local out = {}
+    for _, c in ipairs(list) do out[#out + 1] = c end
+    for _, c in ipairs(extra) do out[#out + 1] = c end
+    return out
+end
+
 -- their lines in a tale (no "the most": several people can hold one)
 if TS.CARD_LINES then
     TS.CARD_LINES.bringdown = { "[P] hit the big ones hard: [ST].", "When a boss stood in the way, [P] answered with [ST]." }

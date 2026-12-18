@@ -73,7 +73,7 @@ function TS:TaleText(run)
         if p:find("^~ ") then p = "*" .. p:sub(3) .. "*" end
         out[#out + 1] = p; out[#out + 1] = ""
     end
-    for _, c in ipairs(TS:VisibleCards(run.cards, nil, run)) do
+    for _, c in ipairs(TS:VisibleCards(TS.TaleCards(run), nil, run)) do
         local def = TS.CARDS[c.c]
         local m = run.members[c.who]
         if def then
@@ -762,7 +762,7 @@ local function refresh(p)
     local s = TS:Story(run)
     TS:DrawTale(p, run, s)
     if p.cardRun ~= run.id then p.cardRun, p.cardPage = run.id, 1 end
-    local list = TS:VisibleCards(run.cards, nil, run)   -- (0.44.8) a combo's parts hidden (saved data untouched)
+    local list = TS:VisibleCards(TS.TaleCards(run), nil, run)   -- (0.44.8) a combo's parts hidden (saved data untouched)
     -- (0.44.11) Company cards (group and pair bonds) earned in this run live only in the collection: show my
     -- copies first on the tale's strip (display only, saved data untouched)
     local mine = TS.me and TS:Player(TS.me)

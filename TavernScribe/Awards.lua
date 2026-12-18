@@ -1003,11 +1003,17 @@ function TS:ComputeAwardsInScope(run)
     --   3. the company's own card
     --   4. the rest by worth, two each (a third if Rare or better); routine cards shown in recent runs rest
     -- No hard limit on how many: the tale's card strip pages.
-    local bestRate = {}
+    -- (0.45.13) one damage-rate card a person, except the role's leader: the top boss (or trash) DPS is always
+    -- shown, even beside its holder's other damage card. Sparing it let a lower number pass as the best in the tale.
+    local bestRate, leadsRate = {}, {}
     for _, c in ipairs(cand) do
-        if c.c == "bringdown" or c.c == "cleansweep" then
+        if (c.c == "bringdown" or c.c == "cleansweep") and c.head then leadsRate[c.who] = true end
+    end
+    for _, c in ipairs(cand) do
+        if (c.c == "bringdown" or c.c == "cleansweep") and not c.head then
             local o = bestRate[c.who]
-            if not o then bestRate[c.who] = c
+            if leadsRate[c.who] then c.spare = true
+            elseif not o then bestRate[c.who] = c
             elseif (c.q or 1) > (o.q or 1) then o.spare = true; bestRate[c.who] = c
             else c.spare = true end
         end
