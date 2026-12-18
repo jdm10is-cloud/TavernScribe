@@ -41,6 +41,11 @@ function TS:RefreshGuildRoster()
         if ok and name and not TS.secret(name) then
             list[rosterKey(name)] = true
             list[name:lower()] = true
+            -- (0.45.11) and the name as the group knows it: on Forever the roster's "Name Surname-Realm" (or
+            -- "Name-Surname") never matched the group's "Name Surname", so a guildmate whose guild the game
+            -- hadn't sent yet was taken for a pug
+            local full = TS.full(name)
+            if full then list[full:lower()] = true end
         end
     end
     TS.guildRoster = list
@@ -48,7 +53,9 @@ end
 function TS:IsGuildmate(name)
     if not name then return false end
     local r = TS.guildRoster
-    return r[name:lower()] or r[rosterKey(name)] or false
+    if r[name:lower()] or r[rosterKey(name)] then return true end
+    local full = TS.full(name)
+    return full and r[full:lower()] or false
 end
 TS:RegisterEvent("GUILD_ROSTER_UPDATE", function(self) TS.Debounce("roster", 1, function() TS:RefreshGuildRoster() end) end)
 TS:On("RUN_STARTED", function(self)

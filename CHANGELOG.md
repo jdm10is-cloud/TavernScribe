@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.45.11 (guildmates off the vote list on Forever)
+- **A guildmate is no longer put on the vote list like a pug.** When the game had not sent a groupmate's guild, the add-on checks the guild roster. On Forever that check never matched: the group has "Name Surname" while the roster gives the name in another form ("Name Surname-Realm" or "Name-Surname"). Roster names are now read the same way as group names.
+- **Runs still open for voting are put right.** When the vote list opens, anyone in the run your current guild roster shows as a guildmate is counted as one. Only your own guild's runs within the 24-hour voting window are changed; older runs stay as saved.
+- Saved data: additive only (fills in a missing guild on open runs).
+
 ## 0.45.10 (one deed per card, one "nobody died" per tale, narrator variants)
 - **A shared role card is told for its best holder only.** Everyone in a role holds their own Clean Sweep, Bring It Down or Everyone's Upright, each at its own rarity. A tale now tells only the top copy (highest rarity, then the higher number, then the name). When that holder's deed is already in the tale through their signature-ability thread, no lesser copy is told in its place. Before, the tale skipped Fizban's Epic Clean Sweep (already told as his Fireball) and told Chomp's Uncommon copy instead.
 - **"Nobody died" is said once a tale.** More of the shipped ways of saying it are recognised as the same fact ("Nobody died", "No Horde casualties", "No spirit left its body", "no death to interrupt the journey", "None of the Horde fell"...), matched without regard to case. Once said, other lines saying it are left out, and a beat with nothing else to say is skipped. When the narrator has its own line for it (a rival's "None of the Horde fell..."), shared lines give way to that one.

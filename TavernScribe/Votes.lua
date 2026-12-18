@@ -95,6 +95,13 @@ function TS.JoinPicks(list) return table.concat(list, "+") end
 -- everyone from outside the guild who was ever in the group during the run
 function TS:PugsAll(run)
     local out = {}
+    -- (0.45.11) a guildmate the run didn't recognize (the game hadn't sent their guild, and the roster never
+    -- matched): fill it in from today's roster, only for my own guild's runs still open for voting
+    if run.guildName and run.guildName == self:MyGuild() and TS.now() - (run.stop or TS.now()) <= 86400 then
+        for name, m in pairs(run.members or {}) do
+            if not m.guild and name ~= self.me and self:IsGuildmate(name) then m.guild = run.guildName end
+        end
+    end
     for name, m in pairs(run.members or {}) do
         local stranger
         if run.guildName then stranger = m.guild ~= run.guildName else stranger = name ~= self.me end
