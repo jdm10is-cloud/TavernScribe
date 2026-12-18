@@ -186,19 +186,21 @@ end
 
 -- the back of a role card
 function TS.RoleBack(card, out, run, holder)
-    local k = card.rk
+    local k, q = card.rk, tonumber(card.q)
     -- (0.45.6) a collection copy saved before 0.45.6 has no comparison: read it from the run's own card
     if not k and run then
         for _, list in ipairs({ run.cards or {}, run.recorded or {} }) do
             for _, c in ipairs(list) do
-                if not k and c.c == card.c and c.who == holder and c.rk then k = c.rk; k.v = k.v or c.v end
+                if not k and c.c == card.c and c.who == holder and c.rk then k = c.rk; k.v = k.v or c.v; q = q or tonumber(c.q) end
             end
         end
     end
     if not k then return out end
     local v = tonumber(card.v) or tonumber(k.v) or 0
     local who = card.c == "upright" and "healer" or "damage dealer"
-    if k.avg and k.avg > 0 then
+    -- (0.45.14) Common and Uncommon cards don't compare their holder with the others in the role ("22% below
+    -- ... (average 284)" read as a public grade). Rare and up keep it; the next-rarity line stays on every card.
+    if k.avg and k.avg > 0 and (q or 1) >= 3 then
         local pct = math.floor((v / k.avg - 1) * 100 + 0.5)
         local others = k.n == 1 and ("the other " .. who) or ("the other " .. k.n .. " " .. who .. "s")
         out.facts[#out.facts + 1] = (pct == 0 and "Level with " or (math.abs(pct) .. "% " .. (pct > 0 and "above " or "below "))) .. others

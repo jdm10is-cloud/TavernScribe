@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.14 (no peer comparison on white and green cards)
+- **Common and Uncommon role cards no longer compare their holder with the rest of the role.** The back of a white or green Bring It Down, Clean Sweep or Upright card showed a line such as "22% below the other 2 damage dealers (average 284)", which read as negative. It is hidden on those cards. The number, its label and the next-rarity line ("Rare from 284") stay. Rare and higher cards keep the comparison.
+- Saved data: unchanged (display only).
+
 ## 0.45.13 (the top boss DPS is always shown with the tale)
 - **The role leader's damage card is no longer set aside.** Each person showed only one damage-rate card (Bring It Down or Clean Sweep) with a tale. When the boss-DPS leader also held a better Clean Sweep, their Bring It Down went to the collection only, and the tale told the next copy (a lower number) as the boss-DPS card. Seen at The Shaper's Terrace (2026-12-18): Tlaloc's 285 was recorded, and Chantelle's 283 was told. The leader's copy of each damage card is now always shown.
 - **Runs saved before this version** show the leader's set-aside copy under the tale too, and the tale tells it (display only). Those tales are told again once, so their wording changes.
