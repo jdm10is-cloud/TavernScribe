@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.45.9 (rival voices in short retells)
+- **A short retell by a rival voice still sounds like one.** When a brief telling, an anecdote or a satire is told by a voice of the other faction, it ends with one of that voice's own rival lines about how the run ended (its verdict when the run calls for one, else its sign-off). The line goes inside the closing passage, so passage counts and length limits are unchanged, and it is added once. The incident told and its facts are unchanged. Ally, neutral and unknown-faction tellings, and automatic tellings, are unchanged.
+- **Rageroar's picker entry reads "Gatekeeper Rageroar (Timbermaw Hold)"** (it said Azshara). He is still Blackmaw Hold's voice.
+- Saved data: unchanged.
+
 ## 0.45.8 (26 narrators for every retell)
 - **Any of 26 narrators can retell any tale.** "Another telling" lists 10 Horde, 10 Alliance and 6 Neutral voices under group labels, sorted by name, followed by "Also of this place" for the dungeon's other voices. Labels can't be picked. Up/Down skip them, Enter picks the highlighted voice, filtering hides the labels, and the list widens to fit the longest name.
 - **The narrator's stance follows the party.** A voice of the party's own faction is an ally. A voice of the other faction is a rival, with its own opening, verdict, casualty, wipe and sign-off lines, plus lines it borrows that are cleared of warmth, "our"/"ours" and faction calls. Neutral voices are never rivals. Outside its home dungeon a voice is visiting: its own visiting lines, with no home bosses, titles or home-dungeon names. In its home dungeon (Thrall in Ragefire, Magni in the Hall of Thanes) it speaks as at home.

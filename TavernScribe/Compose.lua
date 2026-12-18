@@ -1897,10 +1897,25 @@ function Beat.sfHook(self) sfBeat(self, "hook") end
 function Beat.sfPlace(self) sfBeat(self, "place") end
 function Beat.sfAct(self) sfBeat(self, "act") end
 function Beat.sfChange(self) sfBeat(self, "change") end
-function Beat.sfClose(self) self.inClose = true; sfBeat(self, "close") end
+-- (0.45.8) a short telling by a rival voice still sounds like one: one of the rival's own lines on how it ended
+-- (the verdict that fits the run, else the sign-off), after the incident's ending; the incident itself is unchanged
+function Plan:retellRivalMark()
+    if self.retellMarkTold or self.retellAttitude ~= "rival" or not self.retellOver or self.focusMode then return end
+    local F = self.cfacts or {}
+    local told = false
+    if not (not F.unfinished and self.verdict == "some") and not self.cset.verdict then told = self:verdictLine() end
+    if not told and self.np and type(self.np.sign) == "table" and self.np.sign[1] then
+        for _ = 1, math.min(3, #self.np.sign) do
+            local line = self:fill(self:pick(self.np.sign))
+            if line ~= "" and not line:find("^~") and not line:find("%[%u+%]") and self:appendForeign({ whole = line }, "sign") > 0 then told = true break end
+        end
+    end
+    self.retellMarkTold = told
+end
+function Beat.sfClose(self) self.inClose = true; sfBeat(self, "close"); self:retellRivalMark() end
 function Beat.sfSetup(self) sfBeat(self, "setup") end
 function Beat.sfContra(self) sfBeat(self, "contra") end
-function Beat.sfReverse(self) self.inClose = true; sfBeat(self, "reverse") end
+function Beat.sfReverse(self) self.inClose = true; sfBeat(self, "reverse"); self:retellRivalMark() end
 -- the run's outcome, when the contradiction hasn't already named the last boss
 function Beat.sfOutcome(self, T, F)
     if F.unfinished or not self.finalName or self:mentioned(self.finalName) then return end

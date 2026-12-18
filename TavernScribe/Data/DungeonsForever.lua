@@ -286,7 +286,7 @@ D["Blackmaw Hold"] = {
 }
 FB["Blackmaw Hold"] = { "Bleakhoof" }
 N.muln = { name = "Muln Earthfury", place = "Sunwatcher Plateau, Mulgore", faction = "Horde", voice = "mystic", dungeons = { "Blackmaw Hold", "Excavation Site" } }
-N.rageroar = { name = "Gatekeeper Rageroar", place = "Azshara", voice = "veteran", dungeons = { "Blackmaw Hold" } }
+N.rageroar = { name = "Gatekeeper Rageroar", place = "Timbermaw Hold", voice = "veteran", dungeons = { "Blackmaw Hold" } }
 N.bearwalker = { name = "Mathrengyl Bearwalker", place = "the Cenarion Enclave, Darnassus", faction = "Alliance", voice = "mystic", dungeons = { "Blackmaw Hold" } }
 N.timear = { name = "Archmage Timear", place = "Dalaran", faction = "Alliance", voice = "historian", dungeons = { "Blackmaw Hold", "The Drowned City" } }
 
