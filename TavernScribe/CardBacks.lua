@@ -401,7 +401,7 @@ function TS:CardBack(card, holder)
         if spells then
             local list, sum = {}, 0
             for _, pr in ipairs(sortedPairs(spells)) do
-                if not (heal and TS.SelfOnlyKind and TS.SelfOnlyKind(pr[1])) then list[#list + 1] = pr; sum = sum + pr[2] end
+                if not (heal and TS.NotForOthers and TS.NotForOthers(pr[1])) then list[#list + 1] = pr; sum = sum + pr[2] end
             end
             local total = math.max(tonumber(card.v) or 0, sum)
             local function share(v) return total > 0 and (" · " .. math.floor(v / total * 100 + 0.5) .. "%") or "" end

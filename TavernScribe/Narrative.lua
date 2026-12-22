@@ -1484,7 +1484,7 @@ function TS.SignatureAbility(m, kind)
     local best, bv = nil, 0
     for name, v in pairs(by) do
         if type(name) == "string" and type(v) == "number" and not GENERIC_ABILITY[name] and not name:find("Windfury", 1, true)
-            and not (TS.SelfOnlyKind and heal and TS.SelfOnlyKind(name)) and (v > bv or (v == bv and best and name < best)) then
+            and not (TS.NotForOthers and heal and TS.NotForOthers(name)) and (v > bv or (v == bv and best and name < best)) then
             best, bv = name, v
         end
     end

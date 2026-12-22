@@ -446,12 +446,13 @@ end
 --   Rare      Uncommon, on a run verified finished with nobody dead
 --   Epic      Rare under sustained pressure, from level 40 (the 40-49 bracket up). Not given yet:
 --             TS.ROLE_PRESSURE_EPIC is empty until real 40+ runs calibrate it (/ts calibrate shows the numbers).
--- The raw totals stay on the backs. The older total ladder still applies where it reaches higher (held to Rare
--- below level 40); a role-tiered card is never re-rated by that ladder afterward.
+-- The raw totals stay on the backs. (0.45.18) The older total ladder no longer rates a newly given card, so a
+-- large total can't step past these gates. A role-tiered card is never re-rated by that ladder afterward; older
+-- saved cards (no rq) keep the old re-rating.
 ------------------------------------------------------------------------
 TS.ROLE_TIER = { minFights = 3, commonShare = 0.20, carryFights = 6, carryCover = 0.60, carryShare = 0.50, shareFloor = 0.25 }
 TS.ROLE_PRESSURE_EPIC = {}   -- e.g. [40] = { tank = { rate = dtps, share = 0.65 }, healing = { rate = hps, party = dtps } }
-TS.ROLE_EPIC_LEVEL, TS.ROLE_LOW_CAP = 40, 3
+TS.ROLE_EPIC_LEVEL = 40
 function TS:RoleTier(run, name, card)
     local m = run.members[name]
     if not m or not m.stats then return 0 end
@@ -1031,17 +1032,12 @@ function TS:ComputeAwardsInScope(run)
         c.mv = TS.MEASURE[c.c]
         local q
         if not c.wfRaid then q = self:TestQuality(c, run) end
-        -- (0.45.17) tanking and healing: the role tier, or the total ladder where it reaches higher (Rare at most
-        -- below level 40 or with no known level); judged once here and kept as given
+        -- (0.45.17, 0.45.18) tanking and healing: the role tier alone (participation, share, completion, deaths,
+        -- pressure). The total ladder no longer raises it. Judged once here and kept as given
         if (c.c == "tank" or c.c == "healing") and c.who ~= "group" and meter then
             local rq, info = self:RoleTier(run, c.who, c.c)
-            local hm = run.members[c.who]
-            local lvl = hm and tonumber(hm.level)
-            local legacy = q or 0
-            if not (lvl and lvl >= TS.ROLE_EPIC_LEVEL) and legacy > TS.ROLE_LOW_CAP then legacy = TS.ROLE_LOW_CAP end
-            local best = math.max(rq or 0, legacy)
             c.pm = info
-            if best > 0 then q = best; c.rq = (rq or 0) >= legacy and 1 or 2 else q = false end
+            if (rq or 0) > 0 then q = rq; c.rq = 1 else q = false end
         end
         if c.wfRaid then
             c.wfRaid = nil

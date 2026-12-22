@@ -38,15 +38,24 @@ function TS.SelfOnlyKind(name)
     if type(name) ~= "string" then return nil end
     for _, w in ipairs(SELF_ABSORB) do if name == w then return "absorb" end end
     for _, w in ipairs(SELF_HEAL) do if name == w then return "heal" end end
-    -- (0.45.17) Forever's Light's Fury: the meter lists the same amount under healing and under absorbs, and who it
-    -- shields isn't known (unverified in game). Counted once, as the paladin's own ward, never as healing for others.
+    return nil
+end
+-- (0.45.18) Forever's Light's Fury: the meter lists the same amount under healing and under absorbs (Absorbs is kept
+-- apart and never added, so it counts once), and whom it shields isn't known (unverified in game). Not called
+-- self-only: it's held out of healing for others until a read shows its targets. No such read exists yet.
+function TS.UncreditedKind(name)
+    if type(name) ~= "string" then return nil end
     for _, w in ipairs(UNSURE_ABSORB) do if name == w then return "absorb" end end
     return nil
+end
+-- healing a breakdown of healing for others leaves out: self-only, or with no known target
+function TS.NotForOthers(name)
+    return TS.SelfOnlyKind(name) or TS.UncreditedKind(name)
 end
 -- healing someone did for others (what healer cards and roles go by)
 function TS.HealForOthers(m)
     local st = m and m.stats or {}
-    return math.max(0, (st.heal or 0) - (st.selfHeal or 0) - (st.selfWard or 0))
+    return math.max(0, (st.heal or 0) - (st.selfHeal or 0) - (st.selfWard or 0) - (st.unsureWard or 0))
 end
 
 -- consumables that show up as healing: potions, healthstones, bandages
@@ -332,7 +341,7 @@ function TS:ReadSession(sid, run)
                 local spells = ok and type(detail) == "table" and not issecret(detail) and detail.combatSpells
                 if issecret(detail) or issecret(spells) then hid = true end
                 if type(spells) == "table" and not issecret(spells) then
-                    local used, own, ward, usedBy = 0, 0, 0, nil
+                    local used, own, ward, usedBy, unsure = 0, 0, 0, nil, 0
                     local healBy = {}
                     for _, sp in ipairs(spells) do
                         if issecret(sp) or (type(sp) == "table" and (issecret(sp.totalAmount) or issecret(sp.spellID))) then hid = true end
@@ -351,7 +360,8 @@ function TS:ReadSession(sid, run)
                         local amt = type(sp) == "table" and sp.totalAmount
                         if type(sn) == "string" and not issecret(sn) and type(amt) == "number" and not issecret(amt) then
                             local kind = TS.SelfOnlyKind(sn)
-                            if kind == "absorb" then ward = ward + amt elseif kind == "heal" then own = own + amt end
+                            if kind == "absorb" then ward = ward + amt elseif kind == "heal" then own = own + amt
+                            elseif TS.UncreditedKind(sn) then unsure = unsure + amt end
                         end
                         -- healing that belongs to someone else's buff or debuff (Judgement of Light...)
                         local key = type(sn) == "string" and not issecret(sn) and TS.SourcedLine(sn, "heal")
@@ -374,6 +384,10 @@ function TS:ReadSession(sid, run)
                         fight.members[name] = fight.members[name] or {}
                         fight.members[name].selfHeal = own
                         fight.members[name].selfWard = ward
+                    end
+                    if unsure > 0 then
+                        fight.members[name] = fight.members[name] or {}
+                        fight.members[name].unsureWard = unsure
                     end
                 end
             end
@@ -544,7 +558,7 @@ function TS:ApplyMeter(run)
             local c = fcount[name] or { all = 0, taken = 0, heal = 0 }
             c.all = c.all + 1
             if (tonumber(f.taken) or 0) > 0 then c.taken = c.taken + 1 end
-            if (tonumber(f.heal) or 0) - (tonumber(f.selfHeal) or 0) - (tonumber(f.selfWard) or 0) > 0 then c.heal = c.heal + 1 end
+            if (tonumber(f.heal) or 0) - (tonumber(f.selfHeal) or 0) - (tonumber(f.selfWard) or 0) - (tonumber(f.unsureWard) or 0) > 0 then c.heal = c.heal + 1 end
             fcount[name] = c
             local s = sp[name] or { d = {}, h = {}, dp = {}, hp = {}, du = {}, hu = {} }
             for _, kind in ipairs({ { "dmgBy", "d", "dp", "du" }, { "healBy", "h", "hp", "hu" } }) do
@@ -586,6 +600,7 @@ function TS:ApplyMeter(run)
         m.stats.kickBy = t.kickBy
         m.stats.selfHeal = math.floor(t.selfHeal or 0)
         m.stats.selfWard = math.floor(t.selfWard or 0)
+        if (t.unsureWard or 0) > 0 then m.stats.unsureWard = math.floor(t.unsureWard) end
         m.stats.wf = math.floor(t.wf or 0)
         -- (0.45.17) kept for the cards after the fights are let go (MeterFinish): every spell's damage and healing,
         -- its best single fight and how many fights it was used in, and how many fights this member was read in

@@ -98,7 +98,7 @@ function TS:RepairScan()
                             local a = affected[name] and affected[name][stat]
                             local v = a and a.max or math.floor(m.stats[stat] or 0)
                             if stat == "heal" and TS.HealForOthers then
-                                v = a and math.max(0, a.max - (m.stats.selfHeal or 0) - (m.stats.selfWard or 0)) or TS.HealForOthers(m)
+                                v = a and math.max(0, a.max - (m.stats.selfHeal or 0) - (m.stats.selfWard or 0) - (m.stats.unsureWard or 0)) or TS.HealForOthers(m)
                             end
                             if v > best then best = v end
                         end
@@ -116,7 +116,7 @@ function TS:RepairScan()
                             local lo = a.min
                             local unit
                             if c.c == "healing" then
-                                lo = math.max(0, a.min - (m.stats.selfHeal or 0) - (m.stats.selfWard or 0)); unit = "healing"
+                                lo = math.max(0, a.min - (m.stats.selfHeal or 0) - (m.stats.selfWard or 0) - (m.stats.unsureWard or 0)); unit = "healing"
                             elseif c.c == "damage" then unit = "damage"
                             elseif c.c == "kicks" then unit = "interrupts"
                             elseif c.c == "dispels" then lo = select(2, dispelBounds(m, a.min)); unit = "cleanses"
