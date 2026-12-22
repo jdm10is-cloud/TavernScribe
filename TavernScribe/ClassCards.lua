@@ -70,6 +70,11 @@ local D = {
     { id = "k_batteries", classes = { MAGE = true, PRIEST = true, WARLOCK = true }, title = "Spare Batteries", label = "Wand damage", icon = "INV_Wand_01", kind = "glory",
       dmg = { "Shoot" }, unit = "wand damage", steps = { 250, 750, 1500, 3000, 6000 },
       quotes = { MAGE = "The wand has its own mana budget.", PRIEST = "The congregation heard a small click.", WARLOCK = "Even the imp gets a break." } },
+    -- (0.45.17) a spell card: Arcane Explosion that carried a real share of the mage's damage (a quarter or more).
+    -- When it's earned, Arcane Invoices counts the mage's other Arcane spells only (the same damage isn't paid twice).
+    { id = "k_arcaneexplosion", class = "MAGE", title = "Elbow Room", label = "Arcane Explosion damage, whole dungeon", icon = "Spell_Nature_WispSplode", kind = "glory",
+      dmg = { "Arcane Explosion" }, share = 0.25, minFights = 3, unit = "Arcane Explosion damage", steps = { 3000, 7500, 12500, 19500, 30000 },
+      quote = "The circle around the mage stayed empty for a reason.", supersedes = { k_arcane = "Arcane Explosion" } },
     { id = "k_arcane", class = "MAGE", title = "Arcane Invoices", label = "Arcane spell damage, whole dungeon", icon = "Spell_Nature_WispSplode", kind = "glory",
       dmg = { "Arcane" }, unit = "arcane damage", steps = { 2000, 5000, 10000, 20000, 35000 }, quote = "Payment was due immediately." },
     { id = "k_ovenruns", class = "MAGE", title = "Oven Runs", label = "Pyroblast damage, whole dungeon", icon = "Spell_Fire_Fireball02", kind = "glory",
@@ -830,7 +835,13 @@ TS.ClassCardTick = tick
 -- 2. Meter totals for the run, by spell, summed over every fight read (ranks share a name)
 ------------------------------------------------------------------------
 local function meterSums(run, name)
-    local dmg, heal, pullMax = {}, {}, {}
+    -- (0.45.17) after the run the fights are let go: the per-spell sums kept from them (ApplyMeter)
+    if not run.meter then
+        local sp = run.members[name] and run.members[name].stats and run.members[name].stats.sp
+        if type(sp) ~= "table" then return nil end
+        return sp.d or {}, sp.h or {}, sp.dp or {}, sp.du or {}
+    end
+    local dmg, heal, pullMax, used = {}, {}, {}, {}
     for _, f in pairs(run.meter or {}) do
         local fm = f.members and f.members[name]
         if fm then
@@ -838,18 +849,27 @@ local function meterSums(run, name)
                 if type(v) == "number" then
                     dmg[sn] = (dmg[sn] or 0) + v
                     if v > (pullMax[sn] or 0) then pullMax[sn] = v end
+                    if v > 0 then used[sn] = (used[sn] or 0) + 1 end
                 end
             end
             for sn, v in pairs(fm.healBy or {}) do if type(v) == "number" then heal[sn] = (heal[sn] or 0) + v end end
         end
     end
-    return dmg, heal, pullMax
+    return dmg, heal, pullMax, used
 end
-local function sumOf(by, list)
+local function sumOf(by, list, except)
     local s = 0
-    for sn, v in pairs(by) do if anyName(sn, list) then s = s + v end end
+    for sn, v in pairs(by) do if anyName(sn, list) and not (except and anyName(sn, { except })) then s = s + v end end
     return s
 end
+-- (0.45.17) the card families read from the meter's fights were dark on live runs (the fights were let go before
+-- the cards were given). Brought back, they're held to Rare below level 40 (or with no known level), so a low
+-- level run can't open them at the top of a ladder scaled down by level.
+TS.CLASS_LOW_CAP, TS.CLASS_LOW_LEVEL = 3, 40
+local function meterFamily(d)
+    return d.dmg or d.both or d.fn == "shock" or d.fn == "pullmax" or d.fn == "inferno"
+end
+TS.ClassMeterFamily = meterFamily
 local function rarity(v, steps)
     local q = 0
     for i = 1, 5 do if steps[i] and v >= steps[i] then q = i end end
@@ -868,12 +888,28 @@ function TS:ClassCardAwards(run, add, meter)
         local class = m.class
         local st = m.stats or {}
         local k = st.k or {}
-        local dmg, heal, pullMax
-        if meter and run.meter then dmg, heal, pullMax = meterSums(run, name) end
+        local dmg, heal, pullMax, used
+        if meter then dmg, heal, pullMax, used = meterSums(run, name) end
+        local dmgAll = 0
+        for _, x in pairs(dmg or {}) do dmgAll = dmgAll + x end
+        local lvl = tonumber(m.level)
+        local except = {}
         for _, d in ipairs(D) do
             if classOK(d, class) and not d.group then
                 local v, steps, label, extra, quoteTxt = nil, TS.ClassStepsFor(d, run, tonumber(m.level)), d.unit, nil, nil
-                if d.dmg then if dmg then v = sumOf(dmg, d.dmg) end
+                if d.dmg then
+                    if dmg then
+                        v = sumOf(dmg, d.dmg, except[d.id])
+                        -- a spell card: the spell has to carry its share, over enough fights
+                        if d.share and v > 0 then
+                            local n = 0
+                            for sn, x in pairs(used or {}) do if anyName(sn, d.dmg) and x > n then n = x end end
+                            if dmgAll <= 0 or v / dmgAll < d.share or n < (d.minFights or 1) then v = nil
+                            else
+                                extra = math.floor(v / dmgAll * 100 + 0.5) .. "% of their damage"
+                            end
+                        end
+                    end
                 elseif d.heal then
                     if heal then v = sumOf(heal, d.heal) end
                     -- (0.44.19) the fights read can miss a self-heal the whole-session count has (Frenzied
@@ -955,6 +991,12 @@ function TS:ClassCardAwards(run, add, meter)
                 if v and v > 0 then
                     local q
                     if d.fixed then q = d.quality or 1 else q = rarity(v, steps) end
+                    local cap
+                    if q > 0 and not d.fixed and meterFamily(d) and not (lvl and lvl >= TS.CLASS_LOW_LEVEL) then
+                        cap = TS.CLASS_LOW_CAP
+                        if q > cap then q = cap end
+                    end
+                    if q > 0 and d.supersedes then for id, sn in pairs(d.supersedes) do except[id] = sn end end
                     if q > 0 then
                         local text = (d.fixed and d.fn and label) or (d.up and (v .. "% " .. label)) or (comma(v) .. " " .. label)
                         if d.fixed and d.cast then text = d.unit end
@@ -973,6 +1015,8 @@ function TS:ClassCardAwards(run, add, meter)
                         local c = add(d.id, name, text)
                         if c then
                             c.v, c.q, c.fixedQ = v, q, true
+                            if cap then c.qc = cap end
+                            if except[d.id] then c.ex = except[d.id] end
                             if not d.fixed then c.tv = table.concat(steps, "/") .. " class" .. (TS.ClassRunIsRaid(run) and " raid" or "") end
                             if quoteTxt then c.qt = quoteTxt end
                         end

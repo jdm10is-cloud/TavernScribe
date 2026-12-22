@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.45.17 (tank and healer tiers, Arcane Explosion card, deathless tiers)
+- **Tank and healing cards are ranked by role, not by the raw total alone.** Common means real role work (in at least 3 fights, with 20% or more of the company's damage taken or healing for others). Uncommon means carrying the role over 6 or more fights and 60% of the run. Rare is Uncommon on a finished run with no deaths. Epic is possible from the 40–49 bracket up, under sustained pressure, but stays off until thresholds are calibrated from real 40+ runs (the calibration report now lists role pressure by bracket). The raw totals stay on the card backs, along with the share and the fights covered. Below level 40, or when a level is unknown, these cards top out at Rare. The old total ladder still applies above that.
+- **New Mage card: Elbow Room (Arcane Explosion damage, whole dungeon).** It needs at least 25% of the mage's damage across 3 or more fights. When it is earned, Arcane Invoices no longer counts the same Arcane Explosion damage.
+- **Spell cards survive the end of the run.** The cards were worked out after the meter's fight details were cleared, so spell cards such as Arcane Explosion were never awarded (Ruins of Lordaeron, 2026-12-22). Each spell's total, best single fight and number of fights are now kept, and card backs read from them. Meter-based class cards top out at Rare below level 40 or with an unknown level.
+- **Deathless tiers.** Finished with no deaths: Rare. Unfinished: Uncommon. Finished with every member known to be 40 or higher: Epic. Legendary needs a verified, finished level-60 raid with every member known to be 60. A missing level never counts as 60.
+- **Light's Fury counts once.** The meter reports it under both healing and absorbs, and its target isn't known. It is now treated as the paladin's own ward, never as healing for others.
+- **New rarity is kept** in The Tale and the Collection: the old re-rating no longer overwrites it. Older saved cards are re-rated as before.
+- Saved data: additive only. New member stats: sp, fights, takenFights and healFights. New run field: fightsRead. New card fields: rq, qc, pm and ex. Nothing old is rewritten.
+
+
 ## 0.45.15 (cards under the tale, rarest first)
 - **The card strip under The Tale is sorted by rarity, rarest first, across every page.** Your bond cards (Familiar Face and the other company cards) were put at the front, so two Common Familiar Faces sat ahead of Epics and Rares (Onyxia's Lair, 2026-12-18). They now take their place by rarity like any other card, so white cards are at the back. Cards of the same rarity keep their earlier order. Rarity is the one the card shows.
 - Saved data: unchanged (display only).

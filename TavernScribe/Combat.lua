@@ -31,12 +31,16 @@ end
 
 -- Spells whose healing or absorb only ever lands on the caster: not healing for the company
 local SELF_ABSORB = { "Ice Barrier", "Mana Shield", "Fire Ward", "Frost Ward", "Shadow Ward", "Sacrifice" }
+local UNSURE_ABSORB = { "Light's Fury" }
 local SELF_HEAL = { "Victory Rush", "Frenzied Regeneration", "Second Wind", "Bloodthirst", "Cannibalize", "Drain Life",
     "Death Coil", "Siphon Life", "Touch of the Grave" }
 function TS.SelfOnlyKind(name)
     if type(name) ~= "string" then return nil end
     for _, w in ipairs(SELF_ABSORB) do if name == w then return "absorb" end end
     for _, w in ipairs(SELF_HEAL) do if name == w then return "heal" end end
+    -- (0.45.17) Forever's Light's Fury: the meter lists the same amount under healing and under absorbs, and who it
+    -- shields isn't known (unverified in game). Counted once, as the paladin's own ward, never as healing for others.
+    for _, w in ipairs(UNSURE_ABSORB) do if name == w then return "absorb" end end
     return nil
 end
 -- healing someone did for others (what healer cards and roles go by)
@@ -533,9 +537,26 @@ end
 
 -- totals for the run = the sum of every fight we read
 function TS:ApplyMeter(run)
-    local totals = {}
+    local totals, sp, fcount, nf = {}, {}, {}, 0
     for _, fight in pairs(run.meter or {}) do
+        nf = nf + 1
         for name, f in pairs(fight.members) do
+            local c = fcount[name] or { all = 0, taken = 0, heal = 0 }
+            c.all = c.all + 1
+            if (tonumber(f.taken) or 0) > 0 then c.taken = c.taken + 1 end
+            if (tonumber(f.heal) or 0) - (tonumber(f.selfHeal) or 0) - (tonumber(f.selfWard) or 0) > 0 then c.heal = c.heal + 1 end
+            fcount[name] = c
+            local s = sp[name] or { d = {}, h = {}, dp = {}, hp = {}, du = {}, hu = {} }
+            for _, kind in ipairs({ { "dmgBy", "d", "dp", "du" }, { "healBy", "h", "hp", "hu" } }) do
+                for sn, v in pairs(f[kind[1]] or {}) do
+                    if type(v) == "number" and v > 0 then
+                        s[kind[2]][sn] = (s[kind[2]][sn] or 0) + v
+                        if v > (s[kind[3]][sn] or 0) then s[kind[3]][sn] = v end
+                        s[kind[4]][sn] = (s[kind[4]][sn] or 0) + 1
+                    end
+                end
+            end
+            sp[name] = s
             local t = totals[name] or {}
             for stat, v in pairs(f) do
                 if type(v) == "table" then
@@ -548,6 +569,8 @@ function TS:ApplyMeter(run)
             totals[name] = t
         end
     end
+    run.fightsRead = nf
+    for _, s in pairs(sp) do for _, k in ipairs({ "d", "h", "dp", "hp" }) do for sn, v in pairs(s[k]) do s[k][sn] = math.floor(v + 0.5) end end end
     for name, m in pairs(run.members) do
         local t = totals[name] or {}
         m.stats.dmg = math.floor(t.dmg or 0)
@@ -564,6 +587,13 @@ function TS:ApplyMeter(run)
         m.stats.selfHeal = math.floor(t.selfHeal or 0)
         m.stats.selfWard = math.floor(t.selfWard or 0)
         m.stats.wf = math.floor(t.wf or 0)
+        -- (0.45.17) kept for the cards after the fights are let go (MeterFinish): every spell's damage and healing,
+        -- its best single fight and how many fights it was used in, and how many fights this member was read in
+        m.stats.sp = sp[name]
+        local fc = fcount[name]
+        m.stats.fights = fc and fc.all or 0
+        m.stats.takenFights = fc and fc.taken or 0
+        m.stats.healFights = fc and fc.heal or 0
         -- (0.39) this run's damage and healing by spell, from the fights read (top eight kept)
         for _, k in ipairs({ "dmgBy", "healBy", "takenBy" }) do
             local by = t[k]

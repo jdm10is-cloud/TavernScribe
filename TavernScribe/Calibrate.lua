@@ -205,6 +205,35 @@ function TS:CalibrationReport()
         end
         lines[#lines + 1] = ""
     end
+    -- (0.45.17) role pressure, for the Epic tanking and healing steps (not given until these have evidence)
+    for _, card in ipairs({ "tank", "healing" }) do
+        local g, order = {}, {}
+        for _, run in pairs(self.db.runs or {}) do
+            for _, c in ipairs(run.cards or {}) do
+                local m = c.c == card and type(c.pm) == "table" and run.members and run.members[c.who]
+                local l = m and tonumber(m.level)
+                if l and c.pm.rate then
+                    local b = math.min(60, math.floor(l / 10) * 10)
+                    if not g[b] then g[b] = { rate = {}, party = {}, share = {}, cover = {} }; order[#order + 1] = b end
+                    table.insert(g[b].rate, c.pm.rate)
+                    if c.pm.pr then table.insert(g[b].party, c.pm.pr) end
+                    table.insert(g[b].share, c.pm.sh or 0)
+                    if (c.pm.n or 0) > 0 then table.insert(g[b].cover, math.floor((c.pm.f or 0) / c.pm.n * 100 + 0.5)) end
+                end
+            end
+        end
+        table.sort(order)
+        lines[#lines + 1] = "== role pressure, " .. card .. " (per second in combat; Epic waits for 40+ evidence)"
+        if #order == 0 then lines[#lines + 1] = "   no role-tiered " .. card .. " cards yet" end
+        for _, b in ipairs(order) do
+            local t = g[b]
+            for _, v in pairs(t) do table.sort(v) end
+            lines[#lines + 1] = string.format("   %d%s: %d runs · rate median %s · party taken median %s · share median %s%% · fights covered median %s%%",
+                b, b < 60 and ("-" .. (b + 9)) or "", #t.rate, tostring(median(t.rate)), tostring(#t.party > 0 and median(t.party) or "-"),
+                tostring(median(t.share)), tostring(#t.cover > 0 and median(t.cover) or "-"))
+        end
+        lines[#lines + 1] = ""
+    end
     lines[#lines + 1] = "Change a card's steps: /ts threshold <card> <1>,<2>,<3>,<4>,<5>   (back to the defaults: /ts threshold <card> reset)"
     return table.concat(lines, "\n")
 end

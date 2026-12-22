@@ -438,6 +438,61 @@ function TS:VisibleCards(list, holder, run)
     return out
 end
 
+------------------------------------------------------------------------
+-- (0.45.17) Role tiers for the tanking and healing cards: what the role did in the run, not its raw total.
+--   Common    the role's work in at least 3 fights read, and a fifth or more of the company's total
+--   Uncommon  carried it: 6+ fights read, in 60% or more of them, and half the company's total (shared fairly
+--             when the company had more than one tank or healer, never under a quarter)
+--   Rare      Uncommon, on a run verified finished with nobody dead
+--   Epic      Rare under sustained pressure, from level 40 (the 40-49 bracket up). Not given yet:
+--             TS.ROLE_PRESSURE_EPIC is empty until real 40+ runs calibrate it (/ts calibrate shows the numbers).
+-- The raw totals stay on the backs. The older total ladder still applies where it reaches higher (held to Rare
+-- below level 40); a role-tiered card is never re-rated by that ladder afterward.
+------------------------------------------------------------------------
+TS.ROLE_TIER = { minFights = 3, commonShare = 0.20, carryFights = 6, carryCover = 0.60, carryShare = 0.50, shareFloor = 0.25 }
+TS.ROLE_PRESSURE_EPIC = {}   -- e.g. [40] = { tank = { rate = dtps, share = 0.65 }, healing = { rate = hps, party = dtps } }
+TS.ROLE_EPIC_LEVEL, TS.ROLE_LOW_CAP = 40, 3
+function TS:RoleTier(run, name, card)
+    local m = run.members[name]
+    if not m or not m.stats then return 0 end
+    local st = m.stats
+    local stat = card == "tank" and "taken" or "healOthers"
+    local mine = tonumber(st[stat]) or 0
+    local total, partyTaken, inRole = 0, 0, 0
+    for n, o in pairs(run.members) do
+        local os = o.stats or {}
+        total = total + (tonumber(os[stat]) or 0)
+        partyTaken = partyTaken + (tonumber(os.taken) or 0)
+        local r = self:VoteRole(run, n)
+        if (card == "tank" and r == "tank") or (card == "healing" and r == "healer") then inRole = inRole + 1 end
+    end
+    if mine <= 0 or total <= 0 then return 0 end
+    local fights = tonumber(run.fightsRead) or tonumber(run.meterFights) or 0
+    local roleFights = tonumber(card == "tank" and st.takenFights or st.healFights) or 0
+    local share = mine / total
+    local secs = run.roleSecs and tonumber(run.roleSecs.all) or 0
+    local info = { f = roleFights, n = fights, sh = math.floor(share * 100 + 0.5), s = math.floor(secs + 0.5),
+        rate = secs > 0 and math.floor(mine / secs * 10 + 0.5) / 10 or nil,
+        pr = secs > 0 and math.floor(partyTaken / secs * 10 + 0.5) / 10 or nil, k = math.max(1, inRole) }
+    local R = TS.ROLE_TIER
+    local q = 0
+    if roleFights >= R.minFights and share >= R.commonShare then q = 1 end
+    local need = math.max(R.shareFloor, R.carryShare / math.max(1, inRole))
+    if q >= 1 and fights >= R.carryFights and roleFights / fights >= R.carryCover and share >= need then q = 2 end
+    local deaths = 0
+    for _, o in pairs(run.members) do deaths = deaths + (tonumber(o.stats and o.stats.deaths) or 0) end
+    if q >= 2 and deaths == 0 and self:RunFinished(run) == true then q = 3 end
+    -- Epic: a known level of 40 or more, complete capture, and the bracket's calibrated pressure
+    local lvl = tonumber(m.level)
+    local marks = lvl and lvl >= TS.ROLE_EPIC_LEVEL and TS.ROLE_PRESSURE_EPIC[math.min(60, math.floor(lvl / 10) * 10)]
+    local mk = marks and marks[card]
+    if q >= 3 and mk and trust(run, name, card == "tank" and "taken" or "heal") == "ok" and not (run.meterMissing and next(run.meterMissing))
+        and info.rate and info.rate >= (mk.rate or math.huge) and share >= (mk.share or 0) and (not mk.party or (info.pr or 0) >= mk.party) then
+        q = 4
+    end
+    return q, info
+end
+
 -- the quality a card's number earns (nil: not a measured card, or the test thresholds are off; false: below the bar)
 function TS:TestQuality(c, run)
     if self.db.settings.testThresholds == false then return nil end
@@ -490,6 +545,8 @@ function TS:ShownQ(c, holder)
         end
         local now = 0
         for i = 1, 5 do if steps[i] and v >= steps[i] then now = i end end
+        -- (0.45.17) a card held to a cap when it was given (Rare below level 40) stays under it
+        if tonumber(c.qc) and now > tonumber(c.qc) then now = tonumber(c.qc) end
         return math.max(1, now)
     end
     -- (0.44.27) a raid's Windfury total carries its own group steps
@@ -500,6 +557,8 @@ function TS:ShownQ(c, holder)
         return math.max(1, now)
     end
     if not TS.TEST_THRESHOLDS[c.c] then return q end
+    -- (0.45.17) a role-tiered tanking or healing card: its rarity came from the role, not the total ladder
+    if c.rq then return q end
     -- (0.44.28) an unverified award, or the experimental rarity switched off: the saved rarity, but never above
     -- what the card's own number reaches (another player's older add-on may have saved it higher)
     local capped = c.uv or self.db.settings.testThresholds == false
@@ -882,7 +941,23 @@ function TS:ComputeAwardsInScope(run)
     for _, m in pairs(run.members) do totalDeaths = totalDeaths + (m.stats.deaths or 0) end
     if (run.kills or 0) >= 1 and totalDeaths == 0 then
         local c = add("deathless", "group", "0 deaths")
-        if c then c.party = presentList(run, lastKill) end
+        if c then
+            c.party = presentList(run, lastKill)
+            -- (0.45.17) Rare on a run verified finished, Uncommon otherwise; Epic finished with every known level
+            -- 40 or more; Legendary only for a verified level-60 raid (Hyjal, Barrow Deeps, Onyxia) finished with
+            -- every member's level known to be 60. An unknown level never counts as 60.
+            local finished = self:RunFinished(run) == true
+            local low, known = 60, true
+            for _, mm in pairs(run.members) do
+                local l = tonumber(mm.level)
+                if not l then known = false elseif l < low then low = l end
+            end
+            local q = finished and 3 or 2
+            if finished and known and low >= 40 then q = 4 end
+            if finished and known and low >= 60 and run.itype == "raid" and TS.RunRaidKey(run) then q = 5 end
+            c.q, c.fixedQ = q, true
+            if not finished then c.st = "0 deaths, unfinished" end
+        end
     end
     -- (0.41) only for a run verified as finished: an unknown last boss is no longer taken as success
     if (run.kills or 0) >= 1 and (run.wipes or 0) >= 3 and self:RunFinished(run) == true then
@@ -956,6 +1031,18 @@ function TS:ComputeAwardsInScope(run)
         c.mv = TS.MEASURE[c.c]
         local q
         if not c.wfRaid then q = self:TestQuality(c, run) end
+        -- (0.45.17) tanking and healing: the role tier, or the total ladder where it reaches higher (Rare at most
+        -- below level 40 or with no known level); judged once here and kept as given
+        if (c.c == "tank" or c.c == "healing") and c.who ~= "group" and meter then
+            local rq, info = self:RoleTier(run, c.who, c.c)
+            local hm = run.members[c.who]
+            local lvl = hm and tonumber(hm.level)
+            local legacy = q or 0
+            if not (lvl and lvl >= TS.ROLE_EPIC_LEVEL) and legacy > TS.ROLE_LOW_CAP then legacy = TS.ROLE_LOW_CAP end
+            local best = math.max(rq or 0, legacy)
+            c.pm = info
+            if best > 0 then q = best; c.rq = (rq or 0) >= legacy and 1 or 2 else q = false end
+        end
         if c.wfRaid then
             c.wfRaid = nil
             kept[#kept + 1] = c

@@ -1,6 +1,13 @@
 -- TavernScribe: what the back of a card says. The front celebrates the deed; the back keeps the evidence:
 -- the main number, the breakdown behind it (people in their class colors, spells, totems), where and when,
 -- and how it was measured. Only what was recorded: an older card may have a short back, and that's fine.
+-- (0.45.17) a role-tiered tanking or healing card: the share of the company's total and the fights it covered
+local function roleFact(card, out)
+    local pm = type(card.pm) == "table" and card.pm
+    if not pm or not pm.sh then return end
+    local what = card.c == "tank" and "of the company's damage taken" or "of the company's healing"
+    out.facts[#out.facts + 1] = pm.sh .. "% " .. what .. ((tonumber(pm.n) or 0) > 0 and (" · in " .. (pm.f or 0) .. " of " .. pm.n .. " fights") or "")
+end
 local ADDON, TS = ...
 
 local function num(s) return tonumber((tostring(s or ""):gsub(",", ""))) end
@@ -168,6 +175,23 @@ function TS:CardBack(card, holder)
                     end
                     if x > 0 then used = used + 1; if x > best then best = x end end
                 end
+            end
+            -- (0.45.17) the fights were let go after the run: what was kept of them (a spell's best fight, and the
+            -- most fights any one matching spell was used in; a lower bound when several spells match)
+            local sp = s.sp
+            if fights == 0 and type(sp) == "table" and (tonumber(s.fights) or 0) > 0 then
+                fights = tonumber(s.fights)
+                local function scan(peaks, uses)
+                    for sn, v in pairs(peaks or {}) do
+                        if type(v) == "number" and match(sn, list) then
+                            if v > best then best = v end
+                            local u = uses and tonumber(uses[sn]) or 0
+                            if u > used then used = u end
+                        end
+                    end
+                end
+                if both then scan(sp.dp, sp.du); scan(sp.hp, sp.hu)
+                else scan(heal and sp.hp or sp.dp, heal and sp.hu or sp.du) end
             end
             local mine = 0
             if type(whole) == "table" then
@@ -368,6 +392,7 @@ function TS:CardBack(card, holder)
     elseif def and def.rate then
         TS.RoleBack(card, out, run, holder)
     elseif card.c == "healing" or card.c == "damage" then
+        roleFact(card, out)
         -- the run's own breakdown: the whole-session count when it was kept, else the fights read (never another run's).
         -- (0.40) Only what the card measures: healing excludes the self-only heals and wards it never counted.
         -- Shares are of the card's own number; whatever the breakdown doesn't name is "Other abilities"
@@ -393,6 +418,7 @@ function TS:CardBack(card, holder)
             out.facts[#out.facts + 1] = "The ability breakdown wasn't recorded for this expedition"
         end
     elseif card.c == "tank" then
+        roleFact(card, out)
         -- (0.41) the punishment endured: the hardest-hitting attacks, their own recovery (only abilities that can
         -- heal no one else), and their falls. Dodges, parries, blocks and mitigation aren't readable: left off.
         local taken = m and m.stats and m.stats.takenBy
