@@ -268,6 +268,22 @@ function TS.TaleCards(run)
     return out
 end
 
+-- (0.45.15) The tale's card strip, rarest first by the rarity each card shows (TS:ShownQ), so a Common bond card
+-- (Familiar Face) sits behind Epics and Rares. Stable: equal rarity keeps the order it came in. Returns a new list.
+function TS.SortStripByRarity(list)
+    local out, pos, q = {}, {}, {}
+    for i, c in ipairs(list or {}) do
+        out[i] = c
+        pos[c] = i
+        q[c] = (TS.ShownQ and TS:ShownQ(c, c.who)) or c.q or 1
+    end
+    table.sort(out, function(a, b)
+        if q[a] ~= q[b] then return q[a] > q[b] end
+        return pos[a] < pos[b]
+    end)
+    return out
+end
+
 -- their lines in a tale (no "the most": several people can hold one)
 if TS.CARD_LINES then
     TS.CARD_LINES.bringdown = { "[P] hit the big ones hard: [ST].", "When a boss stood in the way, [P] answered with [ST]." }

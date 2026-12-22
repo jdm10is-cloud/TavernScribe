@@ -776,9 +776,11 @@ local function refresh(p)
                 bonds[#bonds + 1] = copy
             end
         end
-        table.sort(bonds, function(a, b) return (a.q or 1) > (b.q or 1) end)
-        for i = #bonds, 1, -1 do table.insert(list, 1, bonds[i]) end
+        for _, c in ipairs(bonds) do list[#list + 1] = c end
     end
+    -- (0.45.15) the whole strip by shown rarity, rarest first, before paging; equal rarity keeps its order
+    -- (display only: a new list, saved data untouched)
+    list = TS.SortStripByRarity(list)
     local step = UI.CARD_W * scale + 8
     local width = (p.right:GetWidth() or 600) - 28
     local perPage = math.max(1, math.floor(width / step))

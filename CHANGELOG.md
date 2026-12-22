@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.15 (cards under the tale, rarest first)
+- **The card strip under The Tale is sorted by rarity, rarest first, across every page.** Your bond cards (Familiar Face and the other company cards) were put at the front, so two Common Familiar Faces sat ahead of Epics and Rares (Onyxia's Lair, 2026-12-18). They now take their place by rarity like any other card, so white cards are at the back. Cards of the same rarity keep their earlier order. Rarity is the one the card shows.
+- Saved data: unchanged (display only).
+
 ## 0.45.14 (no peer comparison on white and green cards)
 - **Common and Uncommon role cards no longer compare their holder with the rest of the role.** The back of a white or green Bring It Down, Clean Sweep or Upright card showed a line such as "22% below the other 2 damage dealers (average 284)", which read as negative. It is hidden on those cards. The number, its label and the next-rarity line ("Rare from 284") stay. Rare and higher cards keep the comparison.
 - Saved data: unchanged (display only).
