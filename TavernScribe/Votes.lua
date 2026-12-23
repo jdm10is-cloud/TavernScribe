@@ -205,6 +205,53 @@ function TS:Pugs(run)
     return out
 end
 
+-- (0.45.19) raid role helpers
+function TS.VoteRunIsRaid(run)
+    if not run then return false end
+    if TS.ClassRunIsRaid then return TS.ClassRunIsRaid(run) end
+    return run.itype == "raid"
+end
+-- the median damage taken of everyone in the run who took any
+function TS.RaidMedianTaken(run)
+    local t = {}
+    for _, o in pairs(run.members or {}) do
+        local v = tonumber((o.stats or {}).taken) or 0
+        if v > 0 then t[#t + 1] = v end
+    end
+    if #t == 0 then return 0 end
+    table.sort(t)
+    local h = math.floor(#t / 2)
+    if #t % 2 == 1 then return t[h + 1] end
+    return (t[h] + t[h + 1]) / 2
+end
+-- a raid tank candidate: took at least 1.5 times the raid's median, and a quarter or more of it was melee ("Attack":
+-- enemies hitting them in front, not breath or fire on the floor). With no per-spell record (older runs), 3 times
+-- the median instead.
+TS.RAID_TANK = { median = 1.5, melee = 0.25, noSpells = 3, carry = 3 }
+function TS.RaidTankCandidate(run, name)
+    local m = run and run.members and run.members[name]
+    local st = m and m.stats
+    local taken = st and tonumber(st.taken) or 0
+    if taken <= 0 then return false end
+    local med = TS.RaidMedianTaken(run)
+    if med <= 0 then return false end
+    local by = st.takenBy
+    if type(by) == "table" and next(by) then
+        local melee = tonumber(by.Attack) or 0
+        return taken >= med * TS.RAID_TANK.median and melee >= taken * TS.RAID_TANK.melee, med
+    end
+    return taken >= med * TS.RAID_TANK.noSpells, med
+end
+-- the least healing for others that makes a raid healer: a tenth of the raid's top healer, never under 1,000
+function TS.RaidHealFloor(run)
+    local top = 0
+    for _, o in pairs(run.members or {}) do
+        local h = (TS.HealForOthers and TS.HealForOthers(o)) or (o.stats or {}).heal or 0
+        if h > top then top = h end
+    end
+    return math.max(1000, top * 0.10)
+end
+
 -- What a pug did in the run, for putting their row first in the vote grid
 function TS:VoteRole(run, name)
     local m = run.members[name]
@@ -225,6 +272,20 @@ function TS:VoteRole(run, name)
     -- healing counts only for a class that can heal others (a warlock's drains and a hunter's pet heals are
     -- their own business), and only as a real share of the company's healing
     local canHeal = m.class == "PRIEST" or m.class == "PALADIN" or m.class == "SHAMAN" or m.class == "DRUID"
+    -- (0.45.19) a raid: many healers and several tanks share the work, so a share of the whole raid can't name
+    -- them. A healer heals others more than they deal damage and clears a floor (a tenth of the raid's top
+    -- healer, never under 1,000); a tank is a raid tank candidate (TS.RaidTankCandidate)
+    if TS.VoteRunIsRaid(run) then
+        if canHeal and heal > dmg and heal >= TS.RaidHealFloor(run) then return "healer" end
+        if (tankClass or m.spec == "Protection") and TS.RaidTankCandidate(run, name) then return "tank" end
+        -- no per-spell record (older runs): the older rules still name the main tank and an off-tank
+        local by = st.takenBy
+        if tankClass and taken > 0 and not (type(by) == "table" and next(by)) then
+            if topTaken or (taken >= most * 0.5 and taken >= dmg * 0.75) then return "tank" end
+        end
+        if m.class == "SHAMAN" and ((st.totems or 0) > 0 or (st.wf or 0) > 0) and heal > dmg * 0.2 then return "support" end
+        return "damage"
+    end
     local partyHeal = 0
     for _, o in pairs(run.members) do partyHeal = partyHeal + ((TS.HealForOthers and TS.HealForOthers(o)) or (o.stats or {}).heal or 0) end
     if canHeal and heal > 0 and heal > dmg * 0.8 and heal >= partyHeal * 0.25 then return "healer" end

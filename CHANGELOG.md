@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.45.19 (raid roles, raid card tiers, copy cap, Onyxia's opening seconds)
+- **Raid healers and tanks are found by what they did, not by a share of the whole raid.** A raid healer heals others more than they deal damage, and heals at least a tenth of the raid's top healer (never under 1,000). Healers no longer get damage-rate cards, and Upright is awarded again. A raid tank took at least 1.5 times the raid's median damage taken, with melee hits ("Attack") making up at least 25% of it. Runs with no per-spell record keep the older main-tank and off-tank rules. Every raid tank gets a damage-taken card, and the top one leads.
+- **Raid tank and healing tiers.** Common is real role work in at least 3 fights. Uncommon is 3 times the median damage taken (tanks) or a full healer's share (healers), over 60% of the fights. Rare is Uncommon on a finished run with no deaths. The Epic gate is unchanged.
+- **Rough Edges counts Deep Wound(s)** as well as Rend.
+- **Onyxia tiers for Clear the Floor** (2k / 7k / 15k Rare / 25k Epic / 50k Legendary) and **Arcane Invoices** (100k / 150k / 200k / 250k / 360k). Other raids' Clear the Floor ladder now tops out at 50k (estimated).
+- **Windfury group card.** It has its own flavour lines, the ribbon reads "Raid Shamans", and the back shows the full label. Long holder names shrink, with the full name on hover.
+- **At most 3 copies of a card title per tale.** Extra copies are kept in the collection. Recurring cards have 3 or more lines, and copies in one tale don't repeat a line.
+- **Each class card's top holder is the lead copy**, so it is never rested (Alela's 83,499 Prayer of Mending).
+- **The strongest tank card and healer card are on the first page** of the strip (display only).
+- **The Onyxia tale counts the people down in the encounter's first 15 seconds** (seven this run), not the night's total deaths. Her fall gets its own sentence before "Who's buyin'?". One attunement line is kept.
+- Saved data: additive only. New run field: encStarts (encounter start times, up to 10 per encounter). New card field: qt (chosen quote line, also synced). Old tales keep their cards and their shown rarity (checked offline against 0.45.18).
+
 ## 0.45.18 (role cards follow the role only; Light's Fury not called self-only)
 - **A large total no longer lifts a new tank or healing card past the role gates.** 0.45.17 still let the old total ladder raise these cards where it reached higher. Now a new card's rarity comes only from the fights it covered, its share of the company's total, whether the run was finished and deathless, and (Epic, from level 40) calibrated pressure. Epic stays off until that pressure is calibrated. The raw totals stay on the backs. Older saved cards keep the old re-rating.
 - **Light's Fury is no longer treated as the paladin's own ward.** Who it shields isn't known, so it isn't counted as healing for others, and it isn't labelled self-only either. It still counts once (the Absorbs reading is kept apart and never added to healing).

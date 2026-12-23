@@ -290,3 +290,88 @@ if TS.CARD_LINES then
     TS.CARD_LINES.cleansweep = { "[P] kept the path clear: [ST].", "Between the great fights, [P] put up [ST]." }
     TS.CARD_LINES.upright = { "[P] kept the company on its feet: [ST].", "[ST] from [P], and people stayed standing because of it." }
 end
+
+-- (0.45.19) Flavor lines for cards one tale can hold several of (a raid gives many Clean Sweeps). The card's own
+-- quote counts as the first line; copies in the same tale each get a different one, and the starting line turns
+-- with the run, so the same words don't come back every night. Saved on the card (c.qt) when it's given.
+TS.CARD_QUOTE_POOL = {
+    bringdown = { "Big ones fall the same as small ones. Louder.", "Point them at the next one and stand back.",
+        "Somebody count the teeth. There were a lot of teeth." },
+    cleansweep = { "The mop's in the corner if anyone wants a turn.", "By the time the boss looked up, the room was empty.",
+        "Swept the hall like ash from a cold hearth." },
+    upright = { "The spirit healer had a quiet night.", "Stand there. Breathe. Keep swinging.",
+        "Nobody noticed the bandages. That was the idea." },
+    tank = { "Hit me, not them.", "The dents are part of the armor now.",
+        "Somebody had to stand in front. They walked in first and stayed there." },
+    healing = { "Another bandage, another day.", "The wounded kept coming. So did the mending.", "Sit still. This'll sting." },
+    k_clearfloor = { "Spin once. Count what's still standing.", "Nobody stood within an axe's length for long.",
+        "The barkeep moved the good glasses to the back." },
+    -- class cards a raid often gives two or three of
+    k_roughedges = { "Left a few splinters in there.", "It'll scar. They usually do." },
+    k_ovenruns = { "Mind the tray, it's hot.", "Something's burning. Good." },
+    k_bearneeds = { "Growled, licked a paw, back to work.", "A little rage goes a long way back to full." },
+    k_secondhelp = { "Seconds for the front row.", "The pot never ran dry." },
+    k_bearclaws = { "Claw marks on everything, the furniture too.", "Nobody pets this one." },
+    k_stillcooking = { "Low heat, long wait. Worth it.", "The coals were still glowing when we left." },
+    k_arcane = { "Late fees apply.", "The ledger glowed for an hour after." },
+}
+function TS.AssignCopyQuotes(run, cards)
+    local by = {}
+    for _, c in ipairs(cards or {}) do
+        if c.who and c.who ~= "group" and TS.CARD_QUOTE_POOL[c.c] and not c.qt then
+            by[c.c] = by[c.c] or {}
+            table.insert(by[c.c], c)
+        end
+    end
+    for id, list in pairs(by) do
+        local extra = TS.CARD_QUOTE_POOL[id]
+        local n = #extra + 1   -- slot 1: the card's own quote (its class line, when it has one)
+        table.sort(list, function(a, b)
+            if (a.q or 1) ~= (b.q or 1) then return (a.q or 1) > (b.q or 1) end
+            if (tonumber(a.v) or 0) ~= (tonumber(b.v) or 0) then return (tonumber(a.v) or 0) > (tonumber(b.v) or 0) end
+            return tostring(a.who) < tostring(b.who)
+        end)
+        local start = TS.hash(tostring(run and run.id) .. ":" .. id .. ":quote") % n
+        for k, c in ipairs(list) do
+            local slot = (start + k - 1) % n
+            if slot > 0 and k <= n then c.qt = extra[slot] end
+        end
+    end
+end
+
+-- (0.45.19) The first page of a tale's strip makes room for the strongest tanking card and the strongest healing
+-- card (Everyone's Upright, else the healing card): after sorting by rarity, each is moved up to the end of the
+-- first page when it would have fallen past it. Display only; nothing saved changes.
+function TS.FirstPageRoles(list, perPage)
+    if not list or not perPage or perPage < 3 or #list <= perPage then return list end
+    local function strongest(match)
+        local best, bi
+        for i, c in ipairs(list) do
+            if match(c) then
+                local q, v = (TS.ShownQ and TS:ShownQ(c, c.who)) or c.q or 1, tonumber(c.v) or 0
+                local bq, bv = best and ((TS.ShownQ and TS:ShownQ(best, best.who)) or best.q or 1), best and (tonumber(best.v) or 0)
+                if not best or q > bq or (q == bq and v > bv) then best, bi = c, i end
+            end
+        end
+        return best, bi
+    end
+    local tank = strongest(function(c) return c.c == "tank" and c.who ~= "group" end)
+    local heal = strongest(function(c) return c.c == "upright" and c.who ~= "group" end)
+    if not heal then heal = strongest(function(c) return c.c == "healing" and c.who ~= "group" end) end
+    local want, extra = {}, {}
+    for _, c in ipairs({ tank, heal }) do if c then want[c] = true end end
+    for i = perPage + 1, #list do if want[list[i]] then extra[#extra + 1] = list[i] end end
+    if #extra == 0 then return list end
+    -- the page loses its last cards that aren't one of these two; they lead the next page
+    local drop, d = {}, #extra
+    for i = perPage, 1, -1 do
+        if d > 0 and not want[list[i]] then drop[list[i]] = true; d = d - 1 end
+    end
+    local out, moved = {}, {}
+    for i = 1, perPage do if not drop[list[i]] then out[#out + 1] = list[i] end end
+    table.sort(extra, function(a, b) return a.c == "tank" and b.c ~= "tank" end)
+    for _, c in ipairs(extra) do out[#out + 1] = c end
+    for i = 1, perPage do if drop[list[i]] then out[#out + 1] = list[i] end end
+    for i = perPage + 1, #list do if not want[list[i]] then out[#out + 1] = list[i] end end
+    return out
+end

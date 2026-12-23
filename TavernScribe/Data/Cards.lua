@@ -93,7 +93,9 @@ TS.CARDS = {
     dispelboth = { title = "Blessed Are the Clean", label = "Stripped foes and cleansed friends", quality = 3,
         icon = I .. "Spell_Holy_DispelMagic", kind = "glory", quote = "No spell stayed where it was put." },
     windfury = { title = "Wind at Their Backs", label = "Extra swings for the party", quality = 3, icon = I .. "Spell_Nature_Windfury", kind = "support",
-        quote = "The wind fought beside them, courtesy of {name}." },
+        quote = "The wind fought beside them, courtesy of {name}.",
+        groupQuotes = { "The shamans brought the wind. The axes did the rest.", "Every totem a small gale, and every blade swung twice for it.",
+            "Somebody's totem, everybody's extra swing." } },
     totems = { title = "Totem Keeper", label = "Kept the totems planted", quality = 2, icon = I .. "Spell_Nature_ManaRegenTotem", kind = "support",
         quote = "The ground was never empty while {name} was around." },
     pharmacy = { title = "Walking Pharmacy", label = "Potions and bandages in battle", quality = 1, icon = I .. "INV_Potion_54", kind = "support",
@@ -295,6 +297,8 @@ function TS:CardQuote(card, class, name, spells)
         local school = TS.DamageSchool(class, spells)
         q = (school and card.quotesBy[class][school]) or (card.quotesNeutral and card.quotesNeutral[class])
     end
+    -- (0.45.19) a card shared by a group (no one name) has lines of its own, never "courtesy of they"
+    if not q and not name and card.groupQuotes then q = card.groupQuotes[1] end
     q = q or (card.quotes and class and card.quotes[class]) or card.quote or ""
     return (q:gsub("{name}", name or "they"))
 end

@@ -786,6 +786,8 @@ local function refresh(p)
     local perPage = math.max(1, math.floor(width / step))
     local paged = #list > perPage
     if paged then perPage = math.max(1, math.floor((width - 56) / step)) end
+    -- (0.45.19) the strongest tanking and healing cards get a place on the first page (display only)
+    if paged and TS.FirstPageRoles then list = TS.FirstPageRoles(list, perPage) end
     local pages = math.max(1, math.ceil(#list / perPage))
     p.cardPage = math.min(p.cardPage, pages)
     local first = (p.cardPage - 1) * perPage

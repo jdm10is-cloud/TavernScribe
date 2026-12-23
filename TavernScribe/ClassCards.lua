@@ -204,7 +204,7 @@ local D = {
       cast = { "Subjugate Demon", "Enslave Demon" }, unit = "demons subjugated", steps = { 1, 2, 4, 6, 10 }, quote = "The terms were mostly verbal." },
     -- WARRIOR
     { id = "k_roughedges", class = "WARRIOR", title = "Rough Edges", label = "Bleed damage", icon = "Ability_Gouge", kind = "glory",
-      dmg = { "Rend", "Deep Wounds" }, unit = "bleed damage", steps = { 500, 1000, 2500, 5000, 10000 }, quote = "We'll sand it down later." },
+      dmg = { "Rend", "Deep Wound", "Deep Wounds" }, unit = "bleed damage", steps = { 500, 1000, 2500, 5000, 10000 }, quote = "We'll sand it down later." },
     { id = "k_waitup", class = "WARRIOR", title = "Wait Up", label = "Enemies slowed by Piercing Howl", icon = "Spell_Shadow_DeathScream", kind = "support",
       fn = "howl", unit = "", steps = { 2, 5, 10, 20, 35 }, castSteps = { 1, 3, 5, 8, 12 }, quote = "Some of us have short legs." },
     { id = "k_comingthrough", class = "WARRIOR", title = "Coming Through", label = "Intercept casts", icon = "Ability_Rogue_Sprint", kind = "glory",
@@ -281,6 +281,10 @@ local RAID_TIERS = {
         k_cleancuts = 150000, k_steppedout = 6, k_firmfooting = 8, k_livewire = 130000, k_fasthands = 73,
         k_family = 63, k_ontap = 6, k_kitchenfire = 300000, k_roughedges = 61000, k_comingthrough = 16,
         k_walkitoff = 4900,
+        -- (0.45.19) Whirlwind in one fight, from the Dec 22 run's four warriors: 15k Rare, 25k Epic, 50k Legendary
+        k_clearfloor = { 2000, 7000, 15000, 25000, 50000 },
+        -- (0.45.19) arcane damage, the Dec 22 run's three mages: 100k Common to 250k Epic
+        k_arcane = { 100000, 150000, 200000, 250000, 360000 },
     },
 }
 local RAID_UNKNOWN = 20       -- no real raid number: this many times the dungeon Legendary
@@ -306,7 +310,7 @@ for _, d in ipairs(D) do
         if d.amount then
             d.steps = ladder(d.steps[5])
             if d.group then d.raidSteps = ladder(HS_RAID_MARK20 * d.size / 20)
-            elseif d.fn == "pullmax" then d.raidSteps = times(d.steps, 1)
+            elseif d.fn == "pullmax" then d.raidSteps = ladder(TS.PULLMAX_RAID_MARK or 50000)   -- (0.45.19) a raid fight is bigger: Onyxia's numbers until a raid has its own
             else d.raidSteps = ladder(RAID_MARK[d.id] or d.steps[5] * RAID_UNKNOWN) end
         else
             local more = not d.up and not d.stat and d.fn ~= "fear" and d.steps[5] > 5
@@ -317,7 +321,9 @@ for _, d in ipairs(D) do
             local top = marks[d.id]
             if top then
                 local t
-                if d.amount then t = ladder(top)
+                -- (0.45.19) a raid may set all five steps itself
+                if type(top) == "table" then t = {}; for i = 1, 5 do t[i] = top[i] end
+                elseif d.amount then t = ladder(top)
                 elseif d.up then   -- uptime: the same gaps under the new top
                     t = {}
                     for i = 1, 5 do t[i] = math.max(1, top - (d.steps[5] - d.steps[i])) end

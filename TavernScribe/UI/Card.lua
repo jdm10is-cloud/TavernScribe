@@ -459,6 +459,7 @@ function UI.CardTooltip(f)
         if shared > 0 then GameTooltip:AddLine("Shared copies aren't counted in the best or lifetime: their amount belongs to everyone who shared it.", 0.6, 0.6, 0.6, true) end
     end
     if f.fullQuote then GameTooltip:AddLine(f.fullQuote, 0.85, 0.8, 0.7, true) end
+    if f.holderFull then GameTooltip:AddLine(f.holderFull, 1, 0.82, 0) end
     if f.whoText and f.whoText ~= "" then GameTooltip:AddLine(f.whoText, 0.7, 0.7, 0.7) end
     GameTooltip:AddLine(f.onClick and "Click to see it full size." or "Click to turn the card over.", 0.5, 0.8, 1)
     GameTooltip:Show()
@@ -617,13 +618,21 @@ function UI.SetCard(f, card, holder, info, count, copies)
     f.ribbonTop:SetColorTexture(gold[1], gold[2], gold[3], 0.8)
     f.ribbonBot:SetColorTexture(gold[1], gold[2], gold[3], 0.8)
     local whoParts = {}
+    -- (0.45.19) a long name steps down one font size to fit the ribbon (the full name is in the tooltip)
+    f.holder:SetFontObject("GameFontHighlight")
+    f.holderFull = nil
     if info and info.hideOwner then
         -- in someone's own collection their name on every card says nothing new: the dungeon instead
         f.holder:SetText("|cffd8c8a0" .. (card.dn or "") .. "|r")
     elseif holder == "group" then
-        f.holder:SetText("|cffffd200" .. (card.by and card.by:gsub("^The shamans: ", "") or "The whole company") .. "|r")
+        f.holder:SetText("|cffffd200" .. TS.GroupRibbon(card) .. "|r")
+        if card.by and card.by ~= TS.GroupRibbon(card) then f.holderFull = card.by end
     else
         f.holder:SetText(TS.ClassColor(class) .. TS.short(holder) .. "|r")
+        if (f.holder:GetStringWidth() or 0) > 132 then
+            f.holder:SetFontObject("GameFontHighlightSmall")
+            f.holderFull = TS.short(holder)
+        end
         local P = TS.PHRASES
         local race = info and info.race and P.races[info.race]
         if race then whoParts[#whoParts + 1] = (race.adj:gsub("^%l", string.upper)) end

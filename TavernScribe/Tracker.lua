@@ -298,7 +298,40 @@ TS:RegisterEvent("ENCOUNTER_START", function(self, id, name)
     local run = self.run
     if not run or TS.secret(name) then return end
     run.encNow, run.encSeen, run.encStartT = name, true, TS.now()
+    -- (0.45.19) every start of each encounter (a few per boss), so a tale can tell what happened in its opening seconds
+    run.encStarts = run.encStarts or {}
+    local list = run.encStarts[name] or {}
+    run.encStarts[name] = list
+    if #list < 10 then list[#list + 1] = run.encStartT end
 end)
+-- (0.45.19) the different people who died in the first secs (default 15) of an encounter, and the latest second one
+-- of them fell. nil: it can't be told (no start time on record, or no deaths logged for it)
+function TS.OpeningDeaths(run, enc, secs)
+    if not run or not enc then return nil end
+    secs = secs or 15
+    local starts = run.encStarts and run.encStarts[enc]
+    if not starts or #starts == 0 then
+        -- a run saved before 0.45.19: its last encounter start, when that raid has only this one encounter
+        local only = run.bosses and #run.bosses == 1 and run.bosses[1].name == enc
+        starts = (only and run.encStartT) and { run.encStartT } or nil
+    end
+    local any = false
+    for _, d in ipairs(run.deathLog or {}) do if d.enc == enc then any = true end end
+    if not starts or not any then return nil end
+    local seen, n, last = {}, 0, 0
+    for _, d in ipairs(run.deathLog or {}) do
+        if d.enc == enc and d.who and d.t and not seen[d.who] then
+            for _, s in ipairs(starts) do
+                local dt = d.t - s
+                if dt >= 0 and dt <= secs then
+                    seen[d.who] = true; n = n + 1; if dt > last then last = dt end
+                    break
+                end
+            end
+        end
+    end
+    return n, last
+end
 function TS:NoteDeath(run, who)
     if not who then return end
     run.deathLog = run.deathLog or {}

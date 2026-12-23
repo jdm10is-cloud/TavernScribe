@@ -54,7 +54,7 @@ function TS:RaidTaleFacts(plan, raid)
     local run = plan.run
     local f = { raid = raid, count = plan.count or #plan.names, kills = plan.kills or 0, wipes = plan.wipes or 0,
         deaths = plan.deaths or 0, killed = plan.killed or {}, faction = factionOf(plan), visits = plan.visits or 1,
-        minutes = math.max(1, math.floor((plan.duration or 0) / 60 + 0.5)), left = #(plan.leftNames or {}) }
+        minutes = math.max(1, math.floor((plan.duration or 0) / 60 + 0.5)), left = #(plan.leftNames or {}), run = run }
     -- people, by what the meter recorded
     local function top(k, filter)
         local best, bv = nil, 0
@@ -393,12 +393,24 @@ S.O2 = { raid = "onyxia", faction = "Horde", title = "The Grunt's Boast",
     narrator = "Ruk'tha, a grunt of the Horde", voice = "tavern" }
 function S.O2.write(f, rn)
     local p = {}
-    p[#p + 1] = Q("Drakkisath's blood. In a vial. In my pack." .. (f.visits > 1 and (" Trip number " .. num(f.visits) .. ", ya know.") or " Ya know."))
-    p[#p + 1] = Q("The amulet hums when ya hold it. Like it's warnin' her you're comin'. I hold it anyway.")
-    local hit = (f.wipes > 0 and ("she sent us back " .. times(f.wipes))) or (f.deaths > 0 and (num(f.deaths) .. " of us hit the floor")) or "she started breathin' fire"
-    p[#p + 1] = Q("Then in the lair, " .. hit .. ", an' I stopped braggin' for a while.")
+    -- (0.45.19) the deaths told are the ones in her opening seconds (TS.OpeningDeaths), never the whole night's count
+    p[#p + 1] = Q("Drakkisath's blood was still in my pack." .. (f.visits > 1 and (" Trip number " .. num(f.visits) .. ".") or "")
+        .. " Figured I'd have time to brag.")
+    local n, secs = TS.OpeningDeaths(f.run, "Onyxia")
+    local W = { "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen" }
+    if f.wipes > 0 then
+        p[#p + 1] = Q("Then she sent us back " .. times(f.wipes) .. ", an' I stopped braggin' for a while.")
+    elseif n and n > 0 then
+        local when = (secs and secs >= 1 and W[math.floor(secs)]) and (W[math.floor(secs)] .. " seconds in") or "A few seconds in"
+        p[#p + 1] = Q(when .. ", " .. num(n) .. " of us " .. (n == 1 and "was" or "were") .. " down, an' the lair stank of singed leather.")
+    elseif f.deaths > 0 and n == nil then
+        p[#p + 1] = Q("We lost people in there, an' the lair stank of singed leather.")
+    else
+        p[#p + 1] = Q("Then she started breathin' fire, an' the lair stank of singed leather.")
+    end
     if f.kills > 0 then
-        p[#p + 1] = Q("...for about a minute. Lok'tar! Who's buyin'?")
+        p[#p + 1] = Q("We stayed long enough to see her hit the stone.")
+        p[#p + 1] = Q("Now, where was I? Right. Who's buyin'?")
         if rn.shield then p[#p + 1] = Q("That spawn in the cage said find another shield. We found one." .. (rn.shield == f.tank and " Same one. Ha!" or "")) end
         return p, { shield = false }
     end

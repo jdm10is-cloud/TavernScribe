@@ -266,6 +266,21 @@ function TS.FillRaidWindfury(c, run)
     c.tv = table.concat(steps, "/") .. " wfraid"
     return c
 end
+-- (0.45.19) the name on a group card's ribbon: short enough to read ("Raid Shamans"); the full list of who shared
+-- it stays on the back and in the tooltip
+function TS.GroupRibbon(card)
+    local by = card and card.by
+    if not by then return "The whole company" end
+    if by:find("^The raid's shamans") or by == "The raid's Windfury" then return "Raid Shamans" end
+    return (by:gsub("^The shamans: ", ""))
+end
+-- a group card's own flavor line, turning with the run (saved with the card)
+function TS.GroupQuote(c, run)
+    local def = TS.CARDS[c.c]
+    local pool = def and def.groupQuotes
+    if not pool or #pool == 0 then return nil end
+    return pool[TS.hash(tostring(run and run.id) .. ":" .. c.c .. ":group") % #pool + 1]
+end
 -- once: a saved raid's Windfury card that counted only one group is given the raid's total (old values kept on it)
 function TS:RaidWindfuryFix()
     local db, fixed = self.db, 0
@@ -477,12 +492,36 @@ function TS:RoleTier(run, name, card)
         pr = secs > 0 and math.floor(partyTaken / secs * 10 + 0.5) / 10 or nil, k = math.max(1, inRole) }
     local R = TS.ROLE_TIER
     local q = 0
+    if TS.VoteRunIsRaid and TS.VoteRunIsRaid(run) then
+        -- (0.45.19) a raid: several tanks and many healers, and the raid nearly always loses someone. A share of
+        -- the whole raid can't rate them, and the whole raid's deaths shouldn't cap one tank.
+        --   tank     Common: a raid tank candidate (1.5x the raid's median taken, a quarter of it melee) in most
+        --            fights read; Uncommon: 3x the median, in 60% of the fights; Rare: Uncommon, the raid
+        --            verified finished, and the tank never died
+        --   healing  Common: a healer with half a fair share (the raid's healing split evenly among its healers);
+        --            Uncommon: a full fair share in 60% of the fights; Rare: the same as the tank
+        local minF = math.min(R.minFights, math.max(1, fights))
+        local cover = fights > 0 and roleFights / fights or 0
+        local alive = (tonumber(st.deaths) or 0) == 0
+        if card == "tank" then
+            local ok, med = TS.RaidTankCandidate(run, name)
+            info.med = med and math.floor(med + 0.5) or nil
+            if ok and roleFights >= minF then q = 1 end
+            if q >= 1 and med and mine >= med * TS.RAID_TANK.carry and cover >= R.carryCover then q = 2 end
+        else
+            local fair = 1 / math.max(1, inRole)
+            if self:VoteRole(run, name) == "healer" and roleFights >= minF and share >= fair * 0.5 then q = 1 end
+            if q >= 1 and share >= fair and cover >= R.carryCover then q = 2 end
+        end
+        if q >= 2 and alive and self:RunFinished(run) == true then q = 3 end
+    else
     if roleFights >= R.minFights and share >= R.commonShare then q = 1 end
     local need = math.max(R.shareFloor, R.carryShare / math.max(1, inRole))
     if q >= 1 and fights >= R.carryFights and roleFights / fights >= R.carryCover and share >= need then q = 2 end
     local deaths = 0
     for _, o in pairs(run.members) do deaths = deaths + (tonumber(o.stats and o.stats.deaths) or 0) end
     if q >= 2 and deaths == 0 and self:RunFinished(run) == true then q = 3 end
+    end
     -- Epic: a known level of 40 or more, complete capture, and the bracket's calibrated pressure
     local lvl = tonumber(m.level)
     local marks = lvl and lvl >= TS.ROLE_EPIC_LEVEL and TS.ROLE_PRESSURE_EPIC[math.min(60, math.floor(lvl / 10) * 10)]
@@ -713,7 +752,25 @@ function TS:ComputeAwardsInScope(run)
     if not roleHeal then leaders("healing", "healOthers", function(m) return HEALERS[m.class] end, " healing", "heal") end
     -- the tanking card goes to whoever actually tanked the run (damage taken alone doesn't make a tank);
     -- (0.41) dying no longer rules it out: enduring the punishment is the deed
-    leaders("tank", "taken", function(m) return self:VoteRole(run, m.name or "") == "tank" end, " damage taken")
+    if meter and TS.VoteRunIsRaid(run) then
+        -- (0.45.19) a raid has several tanks: each raid tank candidate gets the card (rated by TS:RoleTier),
+        -- the most taken heads it
+        local tanks, most = {}, 0
+        for name, m in pairs(run.members) do
+            if self:VoteRole(run, name) == "tank" and trust(run, name, "taken") then
+                tanks[#tanks + 1] = name
+                most = math.max(most, m.stats.taken or 0)
+            end
+        end
+        table.sort(tanks)
+        for _, n in ipairs(tanks) do
+            local v = run.members[n].stats.taken or 0
+            local c = add("tank", n, fmt(v) .. " damage taken")
+            if c then c.v = v; c.head = v == most or nil; if trust(run, n, "taken") == "min" then c.lb = true end end
+        end
+    else
+        leaders("tank", "taken", function(m) return self:VoteRole(run, m.name or "") == "tank" end, " damage taken")
+    end
 
     -- (0.41) interrupts, cleanses and purges: everyone whose own number reaches the card's first step earns it
     -- (with the test thresholds off, a developer setting, only the leader above the old minimum)
@@ -827,7 +884,7 @@ function TS:ComputeAwardsInScope(run)
     if raidWF then
         byBuff = true
         local c = add("windfury", "group", "")
-        if c then TS.FillRaidWindfury(c, run) end
+        if c then TS.FillRaidWindfury(c, run); c.qt = TS.GroupQuote(c, run) end
     elseif meter then
         local names = {}
         for name in pairs(run.members) do names[#names + 1] = name end
@@ -855,7 +912,7 @@ function TS:ComputeAwardsInScope(run)
                 local cs = {}
                 for i, c in ipairs(sh.casters) do cs[i] = TS.first(c) end
                 local c = add("windfury", "group", fmt(sh.amount) .. " Windfury damage")
-                if c then c.by = "The shamans: " .. table.concat(cs, " and "); c.with = sh.casters; c.v = sh.amount end
+                if c then c.by = "The shamans: " .. table.concat(cs, " and "); c.with = sh.casters; c.v = sh.amount; c.qt = TS.GroupQuote(c, run) end
             end
         end
     end
@@ -883,6 +940,7 @@ function TS:ComputeAwardsInScope(run)
             local c = add("windfury", "group", st)
             if c then
                 c.by = #names >= 2 and ("The shamans: " .. table.concat(names, " and ")) or "The party's Windfury"
+                c.qt = TS.GroupQuote(c, run)
                 if #providers >= 2 then c.with = providers end
             end
         end
@@ -1063,6 +1121,16 @@ function TS:ComputeAwardsInScope(run)
         end
     end
     cand = kept
+    -- (0.45.19) a class card's top number heads it, as the measured awards do: never left resting
+    local classTop = {}
+    for _, c in ipairs(cand) do
+        if c.who ~= "group" and TS.ClassCardDef and TS.ClassCardDef(c.c) and tonumber(c.v) then
+            classTop[c.c] = math.max(classTop[c.c] or 0, tonumber(c.v))
+        end
+    end
+    for _, c in ipairs(cand) do
+        if classTop[c.c] and c.who ~= "group" and tonumber(c.v) == classTop[c.c] then c.head = true end
+    end
     -- what makes each one worth showing now: a first, a new tier, a personal best (see CardNovelty)
     for _, c in ipairs(cand) do self:CardNovelty(run, c) end
     -- pick: per person, the most noteworthy first (a first discovery, a new tier, a personal best, then quality),
@@ -1121,6 +1189,30 @@ function TS:ComputeAwardsInScope(run)
             if c.spare or low then c.spare = nil; c.rec = true; run.recorded[#run.recorded + 1] = c else unique[#unique + 1] = c end
         end
     end
+    -- (0.45.19) at most three copies of one card in a tale (a raid gave thirty Clean Sweeps): the three strongest
+    -- (rarity, then number) stay, the rest are recorded, so their holders get their next card instead
+    local CAP = TS.TALE_COPY_CAP or 3
+    do
+        local by, keep = {}, {}
+        for _, c in ipairs(unique) do
+            if c.who ~= "group" then by[c.c] = by[c.c] or {}; table.insert(by[c.c], c) end
+        end
+        local over = {}
+        for id, list in pairs(by) do
+            if #list > CAP then
+                table.sort(list, function(a, b)
+                    if (a.q or 1) ~= (b.q or 1) then return (a.q or 1) > (b.q or 1) end
+                    if (tonumber(a.v) or 0) ~= (tonumber(b.v) or 0) then return (tonumber(a.v) or 0) > (tonumber(b.v) or 0) end
+                    return tostring(a.who) < tostring(b.who)
+                end)
+                for i = CAP + 1, #list do over[list[i]] = true end
+            end
+        end
+        for _, c in ipairs(unique) do
+            if over[c] then c.rec = true; run.recorded[#run.recorded + 1] = c else keep[#keep + 1] = c end
+        end
+        unique = keep
+    end
     -- (0.42) and the run's leader on each measured award (most damage, healing, damage tanked; most interrupts,
     -- cleanses, purges): resting hid the real leader while a smaller number was shown in its place
     for _, c in ipairs(unique) do
@@ -1166,6 +1258,8 @@ function TS:ComputeAwardsInScope(run)
         if (a.who == "group") ~= (b.who == "group") then return b.who == "group" end
         return order[a] < order[b]
     end)
+    -- (0.45.19) copies of one card in the same tale each get their own flavor line (TS.CARD_QUOTE_POOL)
+    if TS.AssignCopyQuotes then TS.AssignCopyQuotes(run, picked) end
     -- (0.43.1) a sealed tale's Shiny uses the fixed default chance, never a personal setting
     local chance = self.sealingShiny or math.max(2, tonumber(self.db.settings.shinyChance) or 50)
     for _, c in ipairs(picked) do
