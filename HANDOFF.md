@@ -15,5 +15,8 @@ Checked offline against the 2026-12-22 Onyxia dump (harness test_ts75.py, legacy
   and deathLog timing on a real Onyxia pull, copy quote lines in The Tale, the first page showing a tank and a
   healer card. Wrinkle's Arcane Invoices: 242,367 in game vs 154,033 offline (Elbow Room took the Arcane
   Explosion share in the fixture); check which card the next mage run gets.
+- Bring It Down / Clean Sweep Onyxia steps (RoleCards.lua TS.ROLE_TIERS) are trial values; the offline fixture's
+  boss/trash split is not the real one (the dump had no boss fight marked), so check the real card rarities next run.
+- Ribbon: names are cut with "..." by TS.FitName using GetStringWidth; check Quarentor Hyperttensor in game.
 - Default thresholds to calibrate: heal floor 10% / 1,000; tank Uncommon 3x median; Clear the Floor Onyxia
   Common/Uncommon 2k/7k; Arcane Invoices Legendary 360k; other-raid Clear the Floor ladder topping out at 50k.

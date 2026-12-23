@@ -20,6 +20,18 @@ TS.ROLE_MARKS = {
     barrow = { bringdown = 750, cleansweep = 600, upright = 530 },
     onyxia = { bringdown = 660, cleansweep = 600, upright = 310 },
 }
+-- (0.45.19) flat steps for a level-60 raid, where the raid's own spread can't tell a good night from a great one:
+-- { Rare, Epic, Legendary } per second (nil: no Legendary). Below Rare, the spread rule decides, up to Uncommon.
+-- Trial values from the Onyxia run of 2026-12-22 (Inferred, to calibrate).
+TS.ROLE_TIERS = {
+    onyxia = { bringdown = { 400, 650, 750 }, cleansweep = { 90, 140 } },
+}
+function TS.RoleTierQ(v, tiers, others)
+    if v >= (tiers[3] or math.huge) then return 5 end
+    if v >= tiers[2] then return 4 end
+    if v >= tiers[1] then return 3 end
+    return math.min(2, TS.RoleRarity(v, others))
+end
 local MIN_SECS = { all = 60, boss = 20, trash = 60 }
 
 ------------------------------------------------------------------------
@@ -118,6 +130,7 @@ function TS:AwardRoleCards(run, add, trust, fmt)
     local split = not run.splitUnsure and (secs.boss or 0) >= MIN_SECS.boss and (secs.trash or 0) >= MIN_SECS.trash
     local raid = self.RunRaidKey and self.RunRaidKey(run)
     local marks = raid and self.ROLE_MARKS[raid]
+    local tiers = raid and self.ROLE_TIERS[raid]
 
     local dealers, healers = {}, {}
     local names = {}
@@ -149,10 +162,18 @@ function TS:AwardRoleCards(run, add, trust, fmt)
                 local own = mark and math.floor(mark * math.max(0.2, math.min(60, tonumber(m.level) or 60) / 60) + 0.5)
                 local c = add(cardId, name, fmt(v) .. " " .. unit)
                 if c then
-                    c.v, c.q, c.fixedQ = v, TS.RoleRarity(v, others, own), true
+                    local tier = tiers and tiers[cardId]
+                    if tier and tonumber(m.level) ~= 60 then tier = nil end
+                    c.v, c.q, c.fixedQ = v, tier and TS.RoleTierQ(v, tier, others) or TS.RoleRarity(v, others, own), true
                     c.head = v == best or nil
                     if sure == "min" then c.lb = true end
-                    local at, col = nextAt(v, c.q, others, own)
+                    local at, col
+                    if tier then
+                        local nxt = c.q < 3 and tier[1] or tier[c.q - 1]
+                        if nxt and c.q < 5 then at, col = nxt, c.q < 3 and 3 or c.q + 1 end
+                    else
+                        at, col = nextAt(v, c.q, others, own)
+                    end
                     c.rk = { v = v, n = #others, avg = #others > 0 and math.floor(sum / #others + 0.5) or nil, at = at, col = col }
                     local all = secs.all
                     if stat == "heal" then
@@ -297,7 +318,9 @@ end
 TS.CARD_QUOTE_POOL = {
     bringdown = { "Big ones fall the same as small ones. Louder.", "Point them at the next one and stand back.",
         "Somebody count the teeth. There were a lot of teeth." },
-    cleansweep = { "The mop's in the corner if anyone wants a turn.", "By the time the boss looked up, the room was empty.",
+    cleansweep = { "That's the last of them. Leave the broom.", "We can hear our boots again.",
+        "The quartermaster can have the hinges.", "If it twitches, it's yours.", "Mind the step. It's still sticky.",
+        "The mop's in the corner if anyone wants a turn.", "By the time the boss looked up, the room was empty.",
         "Swept the hall like ash from a cold hearth." },
     upright = { "The spirit healer had a quiet night.", "Stand there. Breathe. Keep swinging.",
         "Nobody noticed the bandages. That was the idea." },

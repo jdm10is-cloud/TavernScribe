@@ -10,6 +10,9 @@
 - **Each class card's top holder is the lead copy**, so it is never rested (Alela's 83,499 Prayer of Mending).
 - **The strongest tank card and healer card are on the first page** of the strip (display only).
 - **The Onyxia tale counts the people down in the encounter's first 15 seconds** (seven this run), not the night's total deaths. Her fall gets its own sentence before "Who's buyin'?". One attunement line is kept.
+- **Flat Onyxia steps for the DPS cards (level-60 players only, trial values).** Bring It Down: Rare 400, Epic 650, Legendary 750. Clean Sweep: Rare 90, Epic 140, no Legendary. Below Rare, the raid's spread decides, up to Uncommon.
+- **Clean Sweep has more lines:** "Mind the step. It's still sticky.", "That's the last of them. Leave the broom.", "We can hear our boots again.", "The quartermaster can have the hinges." and "If it twitches, it's yours." "Somebody had to tidy up." stays. Copies in one tale get different lines.
+- **Long names on the ribbon:** past the small font, the name is cut with "...", and the full name is on hover and on the card back.
 - Saved data: additive only. New run field: encStarts (encounter start times, up to 10 per encounter). New card field: qt (chosen quote line, also synced). Old tales keep their cards and their shown rarity (checked offline against 0.45.18).
 
 ## 0.45.18 (role cards follow the role only; Light's Fury not called self-only)

@@ -4,6 +4,21 @@
 local ADDON, TS = ...
 local UI = TS.UI
 
+-- (0.45.19) a name wider than the ribbon: the longest start of it that fits with "...", by the width measure given
+-- (never cut inside a UTF-8 letter)
+TS.RIBBON_W = 132
+function TS.FitName(name, width)
+    if width(name) <= TS.RIBBON_W then return name end
+    for n = #name - 1, 1, -1 do
+        local nb = name:byte(n + 1)
+        if not (nb >= 0x80 and nb < 0xC0) then
+            local cut = name:sub(1, n):gsub("[%s%-]+$", "") .. "..."
+            if width(cut) <= TS.RIBBON_W then return cut end
+        end
+    end
+    return name:sub(1, 1) .. "..."
+end
+
 UI.CARD_W, UI.CARD_H = 150, 200
 
 local function q(n) return TS.QUALITY[n] or TS.QUALITY[1] end
@@ -628,10 +643,14 @@ function UI.SetCard(f, card, holder, info, count, copies)
         f.holder:SetText("|cffffd200" .. TS.GroupRibbon(card) .. "|r")
         if card.by and card.by ~= TS.GroupRibbon(card) then f.holderFull = card.by end
     else
-        f.holder:SetText(TS.ClassColor(class) .. TS.short(holder) .. "|r")
-        if (f.holder:GetStringWidth() or 0) > 132 then
+        local shown = TS.short(holder)
+        f.holder:SetText(TS.ClassColor(class) .. shown .. "|r")
+        if (f.holder:GetStringWidth() or 0) > TS.RIBBON_W then
+            -- (0.45.19) the small font is the readable minimum; past that the name is cut with an ellipsis
             f.holder:SetFontObject("GameFontHighlightSmall")
-            f.holderFull = TS.short(holder)
+            f.holderFull = shown
+            f.holder:SetText(TS.ClassColor(class) .. TS.FitName(shown, function(t)
+                f.holder:SetText(t); return f.holder:GetStringWidth() or 0 end) .. "|r")
         end
         local P = TS.PHRASES
         local race = info and info.race and P.races[info.race]
@@ -684,6 +703,8 @@ function UI.SetCard(f, card, holder, info, count, copies)
     local blt = UI.LightTint(c)
     b.head:SetTextColor(blt[1], blt[2], blt[3])
     local data = TS:CardBack(card, holder)
+    -- (0.45.19) a name cut short on the ribbon is written out in full on the back
+    if f.holderFull and holder ~= "group" then table.insert(data.facts, 1, f.holderFull) end
     local subs = { qual.name }
     if lvl then subs[#subs + 1] = "Level " .. lvl end
     if card.s then subs[#subs + 1] = "Shiny" end
