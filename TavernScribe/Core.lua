@@ -452,6 +452,10 @@ SlashCmdList.TAVERNSCRIBE = function(msg)
         else TS.Print("Apply the repair first (/ts repair, then /ts repair apply).") end
     elseif msg == "recon" or msg == "recon detail" then TS:ShowCopyBox("Reconciliation", TS:ReconReport(nil, msg == "recon detail"))
     elseif msg == "calibrate" then TS:ShowCopyBox("Card calibration", TS:CalibrationReport())
+    elseif msg == "export" then   -- (0.45.19) the saved fight exports, newest last
+        local lines = {}
+        for _, e in ipairs(TS.db.fightExport or {}) do for _, l in ipairs(TS.FightExportLines(e)) do lines[#lines + 1] = l end end
+        TS:ShowCopyBox("Fight export", #lines > 0 and table.concat(lines, "\n") or "No fight export yet: one is saved as each run with meter fights ends.")
     elseif msg == "thresholds" then TS.Print(TS:ThresholdsText())
     elseif msg:find("^threshold ") then
         local card, spec = msg:match("^threshold%s+(%S+)%s*(.*)$")

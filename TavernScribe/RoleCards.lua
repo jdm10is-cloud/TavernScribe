@@ -25,9 +25,15 @@ TS.ROLE_MARKS = {
 -- Trial values from the Onyxia run of 2026-12-22 (Inferred, to calibrate).
 TS.ROLE_TIERS = {
     onyxia = { bringdown = { 400, 650, 750 }, cleansweep = { 90, 140 } },
+    -- (0.45.19) Hyjal, from 15 public Hyjal logs with boss and trash time apart (wcl/rich.json, Dec 16 pull;
+    -- 192 damage dealers, 71 healers): Rare p75, Epic p90, Legendary p97 of all players, each on the card's own
+    -- number (boss damage / boss seconds, trash damage / trash seconds, healing for others / all seconds).
+    -- Provisional until the add-on's own fight records (TS.FightExport) are matched against them.
+    hyjal = { bringdown = { 580, 630, 680 }, cleansweep = { 530, 590, 650 }, upright = { 390, 470, 500 } },
 }
-function TS.RoleTierQ(v, tiers, others)
-    if v >= (tiers[3] or math.huge) then return 5 end
+-- (0.45.19) Legendary only on a finished run (a completed level-60 raid); unfinished, a Legendary number shows Epic
+function TS.RoleTierQ(v, tiers, others, unfinished)
+    if v >= (tiers[3] or math.huge) then return unfinished and 4 or 5 end
     if v >= tiers[2] then return 4 end
     if v >= tiers[1] then return 3 end
     return math.min(2, TS.RoleRarity(v, others))
@@ -164,7 +170,7 @@ function TS:AwardRoleCards(run, add, trust, fmt)
                 if c then
                     local tier = tiers and tiers[cardId]
                     if tier and tonumber(m.level) ~= 60 then tier = nil end
-                    c.v, c.q, c.fixedQ = v, tier and TS.RoleTierQ(v, tier, others) or TS.RoleRarity(v, others, own), true
+                    c.v, c.q, c.fixedQ = v, tier and TS.RoleTierQ(v, tier, others, self.RunFinished and self:RunFinished(run) ~= true) or TS.RoleRarity(v, others, own), true
                     c.head = v == best or nil
                     if sure == "min" then c.lb = true end
                     local at, col

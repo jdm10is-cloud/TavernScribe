@@ -346,6 +346,11 @@ TS:RegisterEvent("ENCOUNTER_END", function(self, id, name, difficulty, size, suc
     if run then run.encNow = nil end
     if not run or TS.secret(name) then return end
     local b = bossEntry(run, name)
+    -- (0.45.19) every encounter end, in order, for the fight export (at most 40 a run)
+    run.encLog = run.encLog or {}
+    if #run.encLog < 40 then
+        run.encLog[#run.encLog + 1] = { name = name, outcome = (success == 1 or success == true) and "kill" or "wipe", t = TS.now() }
+    end
     if success == 1 or success == true then
         b.killed, b.t = true, TS.now()
     elseif self:EncounterWiped(run, name) then

@@ -517,6 +517,7 @@ function TS:ReadSession(sid, run)
     if not isNew then run.meterReplaced = (run.meterReplaced or 0) + 1 end
     -- who cast the buffs worn in this fight (kept with the fight, so a re-read uses the same record)
     fight.auras = (not isNew and run.meter[key].auras) or self:TakeAuraRecord(fight.dur)
+    fight.t = (not isNew and run.meter[key].t) or TS.now()   -- (0.45.19) when the fight was first read
     self:CreditFight(run, fight)
     run.meter[key] = fight
     run.meterOK = true
@@ -1020,6 +1021,63 @@ function TS:MeterContinuous(run)
 end
 
 -- the run is finished with the meter: whatever is still waiting is missing; the working ledger is let go
+-- (0.45.19) Fight export: one copy of the run's fights, taken once as the meter is let go, for calibrating the
+-- raid DPS / HPS steps against public logs. Kept in TavernScribeDB.fightExport (newest TS.FIGHT_EXPORT_MAX runs).
+-- Per fight: key, seconds, boss or not, when it was read; per member: damage, healing for others, Arcane Explosion.
+-- Per member over the run: boss / trash damage with the exact seconds Bring It Down and Clean Sweep divide by.
+-- A number the meter didn't give is left out (nil, shown "unavailable"), never written as 0.
+TS.FIGHT_EXPORT_MAX = 10
+function TS:FightExport(run)
+    if not run or not run.meter or run.fightExported then return nil end
+    local db = self.db
+    if not db then return nil end
+    local secs = run.roleSecs or {}
+    local out = { run = run.id, dungeon = run.dungeon, start = run.start, v = 1, split = not run.splitUnsure,
+        secs = { all = secs.all, boss = secs.boss, trash = secs.trash }, enc = {}, fights = {}, members = {} }
+    for i, e in ipairs(run.encLog or {}) do out.enc[i] = { name = e.name, outcome = e.outcome, t = e.t } end
+    local keys = {}
+    for key in pairs(run.meter) do keys[#keys + 1] = key end
+    table.sort(keys)
+    for _, key in ipairs(keys) do
+        local fight = run.meter[key]
+        local f = { key = key, dur = type(fight.dur) == "number" and fight.dur or nil, t = fight.t,
+            boss = run.bossFights and run.bossFights[key] and true or false, m = {} }
+        for name, a in pairs(fight.members or {}) do
+            local heal = tonumber(a.heal)
+            f.m[name] = { dmg = tonumber(a.dmg), ae = a.dmgBy and tonumber(a.dmgBy["Arcane Explosion"]) or nil,
+                heal = heal and math.max(0, heal - (tonumber(a.selfHeal) or 0) - (tonumber(a.selfWard) or 0) - (tonumber(a.unsureWard) or 0)) or nil }
+        end
+        out.fights[#out.fights + 1] = f
+    end
+    for name, m in pairs(run.members or {}) do
+        local st = m.stats or {}
+        local timed, boss = tonumber(st.dmgTimed), tonumber(st.dmgBoss)
+        out.members[name] = { class = m.class, level = m.level, dmgAll = timed, dmgBoss = boss,
+            dmgTrash = timed and boss and (timed - boss) or nil, healOthers = st.heal ~= nil and self.HealForOthers and self.HealForOthers(m) or nil }
+    end
+    db.fightExport = db.fightExport or {}
+    table.insert(db.fightExport, out)
+    while #db.fightExport > TS.FIGHT_EXPORT_MAX do table.remove(db.fightExport, 1) end
+    run.fightExported = true
+    return out
+end
+-- the export as text lines (/ts export): what's missing reads "unavailable"
+function TS.FightExportLines(e)
+    local function n(v) return v == nil and "unavailable" or tostring(math.floor(v + 0.5)) end
+    local lines = { ("%s %s  fights %d  seconds all %s boss %s trash %s%s"):format(tostring(e.dungeon), tostring(e.run),
+        #e.fights, n(e.secs.all), n(e.secs.boss), n(e.secs.trash), e.split and "" or "  (boss/trash split unsure)") }
+    for _, x in ipairs(e.enc) do lines[#lines + 1] = ("  encounter %s %s at %s"):format(tostring(x.name), tostring(x.outcome), n(x.t)) end
+    local names = {}
+    for name in pairs(e.members) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        local m = e.members[name]
+        local tr = e.secs.trash and e.secs.trash > 0 and m.dmgTrash and (m.dmgTrash / e.secs.trash) or nil
+        lines[#lines + 1] = ("  %s  boss dmg %s  trash dmg %s over %s s (%s DPS)  heal for others %s  totems unavailable")
+            :format(name, n(m.dmgBoss), n(m.dmgTrash), n(e.secs.trash), n(tr), n(m.healOthers))
+    end
+    return lines
+end
 function TS:MeterFinish(run)
     if run.meterPending then
         run.meterMissing = run.meterMissing or {}
@@ -1027,6 +1085,7 @@ function TS:MeterFinish(run)
         run.meterPending = nil
     end
     if run.meter then self:ApplyMeter(run) end
+    if run.meter then TS.Safe("fightexport", self.FightExport, self, run) end
     run.meterRetry, run.meterTimer, run.meterFinal, run.meterFinalDone = nil, nil, nil, nil
     run.meter, run.meterChain, run.meterDone, run.meterMissing, run.meterMaxBy, run.meterGuids = nil, nil, nil, nil, nil, nil
     run.meterCap, run.meterCapEpoch, run.meterResetPending, run.meterAwayKeys = nil, nil, nil, nil

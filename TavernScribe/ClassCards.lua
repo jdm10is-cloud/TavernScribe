@@ -258,6 +258,9 @@ local RAID_TIERS = {
         k_loosechange = 46, k_steppedout = 38, k_eyesshut = 2, k_firmfooting = 8, k_livewire = 1300000,
         k_fasthands = 70, k_family = 73, k_ontap = 24, k_kitchenfire = 530000, k_timeout = 6,
         k_roughedges = 210000, k_comingthrough = 45,
+        -- (0.45.19) Elbow Room, provisional (Coldrice 571k on the Dec 23 run lands Rare; Epic 620k). Barrow Deeps
+        -- and Onyxia have no Arcane Explosion numbers yet and keep the general raid ladder.
+        k_arcaneexplosion = 950000,
     },
     barrow = {
         k_dotouch = 110000, k_nightlights = 1100000, k_bearclaws = 300000, k_catscratch = 840000,

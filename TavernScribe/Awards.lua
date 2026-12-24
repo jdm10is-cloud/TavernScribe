@@ -202,6 +202,8 @@ end
 --     everything else: as before.
 --   * a /ts threshold override still wins everywhere; a Mage's interrupt steps hold except in a raid with its own.
 -- Reputation runs get nothing special (user's call).
+-- (0.45.19) a step no number reaches: that rarity is withheld for the card (kept a number so saved steps still read)
+TS.STEP_WITHHELD = 1000000000
 TS.RAID_STEPS = {
     -- (0.44.28) Hyjal Summit (user, Dec 16): an entry raid, week 2, undergeared, not fully cleared, so the best so far
     -- (2.55M damage, 2.31M healing, 1.94M taken, 19 potions) lands Rare; Epic and Legendary wait for better gear
@@ -210,11 +212,15 @@ TS.RAID_STEPS = {
         healing  = { 600000, 1200000, 2000000, 2900000, 4000000 },
         tank     = { 500000, 1000000, 1700000, 2500000, 3500000 },
         windfury = { 10000, 25000, 50000, 100000, 160000 },
-        kicks    = { 5, 12, 25, 40, 60 },
-        dispels  = { 10, 15, 30, 50, 80 },
+        -- (0.45.19) Common to Epic from the Dec 23 Warcraft Logs pull (30 Hyjal runs, best player per run, runs over
+        -- 3x the median left out; p25 / p50 / p75 / p90). Provisional: the logs see every fight, the add-on only
+        -- the fights it read. Legendary kept (kicks, pharmacy) or raised above the best run seen (dispels, 191).
+        -- Totem Keeper tops out at Rare: placement volume isn't sustained support (no signal for that yet).
+        kicks    = { 14, 20, 31, 37, 60 },
+        dispels  = { 55, 81, 125, 146, 200 },
         purge    = { 10, 25, 60, 120, 200 },
-        totems   = { 40, 90, 150, 220, 300 },
-        pharmacy = { 4, 9, 16, 26, 40 },
+        totems   = { 122, 178, 209, TS.STEP_WITHHELD, TS.STEP_WITHHELD },
+        pharmacy = { 5, 8, 12, 16, 40 },
     },
     onyxia = {
         damage   = { 600000, 850000, 1150000, 1400000, 2250000 },
