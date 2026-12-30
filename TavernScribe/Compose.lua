@@ -942,6 +942,7 @@ function Plan:wasSetUp(key) return self.csetups[key] end
 -- The beats
 ------------------------------------------------------------------------
 local Beat = {}
+TS.COMPOSE_BEATS = Beat
 
 function Beat.open(self, T, F)
     local a, idea = self.capproach, T.idea
@@ -2006,6 +2007,8 @@ function Plan:ComposeRaw()
     self.capproach = self:chooseApproach(T, F)
     if self.capproach == "character" and not T.central then T.central = self.featured end
     self:chooseCenter(T, F)
+    -- (0.45.20) a focused Wailing Caverns retell for four picked voices (RetellFocus.lua)
+    if self.retellFocusSetup then self:retellFocusSetup(T, F) end
     TS.db.lastApproach[self.canon or "?"] = self.capproach
     for _, group in ipairs(FORMS[self.cform]) do
         self.cgroup = group

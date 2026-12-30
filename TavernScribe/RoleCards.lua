@@ -133,7 +133,13 @@ end
 function TS:AwardRoleCards(run, add, trust, fmt)
     local secs = run.roleSecs
     if not secs or (secs.all or 0) < MIN_SECS.all then return false, false end
-    local split = not run.splitUnsure and (secs.boss or 0) >= MIN_SECS.boss and (secs.trash or 0) >= MIN_SECS.trash
+    -- (0.45.20) boss and between-boss time are judged apart: a short stretch of trash no longer hides an
+    -- otherwise good Bring It Down (43 of 55 audited Onyxia runs fell below the old joint split), and a run
+    -- with no boss time can still earn a between-boss Clean Sweep. "split" stays the both-ways case.
+    -- (boss time is counted only from fights marked on ENCOUNTER_END, above, so no marks means no boss time)
+    local bossOk = not run.splitUnsure and (secs.boss or 0) >= MIN_SECS.boss
+    local trashOk = not run.splitUnsure and (secs.trash or 0) >= MIN_SECS.trash
+    local split = bossOk and trashOk
     local raid = self.RunRaidKey and self.RunRaidKey(run)
     local marks = raid and self.ROLE_MARKS[raid]
     local tiers = raid and self.ROLE_TIERS[raid]
@@ -149,7 +155,7 @@ function TS:AwardRoleCards(run, add, trust, fmt)
     end
 
     -- one card for everyone in the role with a number
-    local function give(cardId, group, rateOf, unit, stat)
+    local function give(cardId, group, rateOf, unit, stat, noTiers)
         local rates, list = {}, {}
         for _, name in ipairs(group) do
             local r = rateOf(run.members[name])
@@ -168,7 +174,8 @@ function TS:AwardRoleCards(run, add, trust, fmt)
                 local own = mark and math.floor(mark * math.max(0.2, math.min(60, tonumber(m.level) or 60) / 60) + 0.5)
                 local c = add(cardId, name, fmt(v) .. " " .. unit)
                 if c then
-                    local tier = tiers and tiers[cardId]
+                    -- (0.45.20) the raid's steps are set on its own scope: an all-fight DPS never meets trash steps
+                    local tier = not noTiers and tiers and tiers[cardId]
                     if tier and tonumber(m.level) ~= 60 then tier = nil end
                     c.v, c.q, c.fixedQ = v, tier and TS.RoleTierQ(v, tier, others, self.RunFinished and self:RunFinished(run) ~= true) or TS.RoleRarity(v, others, own), true
                     c.head = v == best or nil
@@ -186,10 +193,8 @@ function TS:AwardRoleCards(run, add, trust, fmt)
                         c.rk.all = v
                     else
                         c.rk.all = math.floor((m.stats.dmgTimed or 0) / all + 0.5)
-                        if split then
-                            c.rk.boss = math.floor((m.stats.dmgBoss or 0) / secs.boss + 0.5)
-                            c.rk.trash = math.floor(((m.stats.dmgTimed or 0) - (m.stats.dmgBoss or 0)) / secs.trash + 0.5)
-                        end
+                        if bossOk then c.rk.boss = math.floor((m.stats.dmgBoss or 0) / secs.boss + 0.5) end
+                        if trashOk then c.rk.trash = math.floor(((m.stats.dmgTimed or 0) - (m.stats.dmgBoss or 0)) / secs.trash + 0.5) end
                     end
                 end
             end
@@ -198,12 +203,12 @@ function TS:AwardRoleCards(run, add, trust, fmt)
     end
 
     local dmgDone
-    if split then
-        local a = give("bringdown", dealers, function(m) return (m.stats.dmgBoss or 0) / secs.boss end, "boss DPS", "dmg")
-        local b = give("cleansweep", dealers, function(m) return ((m.stats.dmgTimed or 0) - (m.stats.dmgBoss or 0)) / secs.trash end, "trash DPS", "dmg")
+    if bossOk or trashOk then
+        local a = bossOk and give("bringdown", dealers, function(m) return (m.stats.dmgBoss or 0) / secs.boss end, "boss DPS", "dmg")
+        local b = trashOk and give("cleansweep", dealers, function(m) return ((m.stats.dmgTimed or 0) - (m.stats.dmgBoss or 0)) / secs.trash end, "trash DPS", "dmg")
         dmgDone = a or b
     else
-        dmgDone = give("cleansweep", dealers, function(m) return (m.stats.dmgTimed or 0) / secs.all end, "DPS", "dmg")
+        dmgDone = give("cleansweep", dealers, function(m) return (m.stats.dmgTimed or 0) / secs.all end, "DPS", "dmg", true)
     end
     local healDone = give("upright", healers, function(m)
         return (self.HealForOthers and self.HealForOthers(m) or m.stats.heal or 0) / secs.all

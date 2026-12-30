@@ -218,10 +218,17 @@ local function showCombined(list, strangers)
     showFor(f, (settings().recogDuration or 8) + 4)
 end
 
+local scanned = {} -- (0.45.20) names queued from a real join: dropped at show time if they already left
 local function flush()
     if InCombatLockdown and InCombatLockdown() then return end -- shown when the fighting ends
-    local list, strangers = queue, unwritten
-    queue, unwritten = {}, {}
+    local list, strangers = {}, {}
+    for _, e in ipairs(queue) do
+        if not scanned[e.name] or TS:InGroupNow(e.name) then list[#list + 1] = e else shownAt[e.name] = nil end
+    end
+    for _, n in ipairs(unwritten) do
+        if not scanned[n] or TS:InGroupNow(n) then strangers[#strangers + 1] = n end
+    end
+    queue, unwritten, scanned = {}, {}, {}
     if #list == 0 then return end -- nobody we remember: no notice
     local s = settings()
     local style = s.recogStyle or "each"
@@ -236,11 +243,47 @@ local function flush()
 end
 
 -- someone joined: decide whether (and how) to tell me
-function TS:QueueRecognition(name, prevSeen)
+-- (0.45.20) a join that arrives while my guild roster is still loading waits for it (or HOLD seconds)
+local held = {}
+local HOLD = 5
+local holdTimer = false
+function TS:ResolveHeldRecognition()
+    local list = held
+    held = {}
+    for name, prevSeen in pairs(list) do
+        if self:InGroupNow(name) then self:QueueRecognition(name, prevSeen or nil, true, true) end
+    end
+end
+
+function TS:QueueRecognition(name, prevSeen, fromScan, resolved)
     local s = settings()
     if not s.joinNotice then return end
     if shownAt[name] and TS.now() - shownAt[name] < REPEAT then return end -- dropped and rejoined
     local p = self:Player(name)
+    -- (0.45.20) pug joins only: a guildmate gets no notice of any kind, nor a place among the Unwritten
+    -- Names, unless "Include guildmates" is on. Their record and the Adventurers page are untouched.
+    if not s.recogGuild then
+        if self:IsGuildmateNow(name, p) then return end
+        -- (0.45.20) roster not loaded yet: only a player the game reports in a different guild is a known pug.
+        -- Anyone else is unknown: held up to HOLD seconds for the roster, then dropped (no popup), and later
+        -- unknown joins are dropped at once until the roster arrives.
+        if not TS.guildRosterReady and IsInGuild and IsInGuild() then
+            local mine = self:MyGuild()
+            local outsider = mine and p and p.guild and p.guild ~= "" and p.guild ~= mine
+            if not outsider then
+                if fromScan and not resolved and not TS.guildRosterLate then
+                    held[name] = prevSeen or false
+                    if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+                    if not holdTimer then
+                        holdTimer = true
+                        C_Timer.After(HOLD, function() holdTimer = false; TS.guildRosterLate = not TS.guildRosterReady; TS:ResolveHeldRecognition() end)
+                    end
+                end
+                return
+            end
+        end
+    end
+    if fromScan then scanned[name] = true end
     local kind, title = self:RecognitionKind(name, p, prevSeen)
     if not kind then
         -- not in the record yet: named among the Unwritten Names if others arrive with them

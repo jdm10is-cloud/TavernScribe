@@ -49,6 +49,25 @@ function TS:RefreshGuildRoster()
         end
     end
     TS.guildRoster = list
+    -- (0.45.20) joins held while the roster loaded are decided now (UI/Recognition.lua)
+    TS.guildRosterReady = true
+    TS.guildRosterLate = nil
+    if TS.ResolveHeldRecognition then TS:ResolveHeldRecognition() end
+end
+-- (0.45.20) a guildmate by either source: the roster, or the guild the game sent for them
+function TS:IsGuildmateNow(name, p)
+    if self:IsGuildmate(name) then return true end
+    local g = self:MyGuild()
+    p = p or self:Player(name)
+    return (g and p and p.guild == g) and true or false
+end
+-- (0.45.20) still in my group right now
+function TS:InGroupNow(name)
+    for _, unit in ipairs(self:GroupUnits()) do
+        local info = self:UnitInfo(unit)
+        if info and info.name == name then return true end
+    end
+    return false
 end
 function TS:IsGuildmate(name)
     if not name then return false end
@@ -186,7 +205,11 @@ end)
 -- Remembering people we group with, and telling me when someone known joins
 ------------------------------------------------------------------------
 local seenInGroup = {}
-function TS:ScanGroup()
+-- (0.45.20) after a login or /reload everyone already in the group counts as known, not as just joined
+local QUIET = 10
+local quietUntil = (GetTime and GetTime() or 0) + QUIET
+function TS:ScanGroup(baseline)
+    local quiet = baseline or (GetTime and GetTime() < quietUntil)
     local now = {}
     local myGuild = self:MyGuild()
     for _, unit in ipairs(self:GroupUnits()) do
@@ -209,7 +232,7 @@ function TS:ScanGroup()
                 seenInGroup[info.name] = true
                 self:QueueInspect(unit, info.name)
                 -- someone we remember: a notice, only to me (UI/Recognition.lua)
-                if self.QueueRecognition then self:QueueRecognition(info.name, prevSeen) end
+                if self.QueueRecognition and not quiet then self:QueueRecognition(info.name, prevSeen, true) end
             end
         end
     end
@@ -217,6 +240,8 @@ function TS:ScanGroup()
     self:Fire("GROUP_CHANGED")
 end
 TS:RegisterEvent("GROUP_ROSTER_UPDATE", function(self) TS.Debounce("group", 1, function() TS:ScanGroup() end) end)
+-- (0.45.20) the group present at load is the baseline, even if no roster update arrives
+TS:On("READY", function(self) TS:ScanGroup(true) end)
 
 ------------------------------------------------------------------------
 -- Reputation text: "Ran with the guild 3 times · Hero ×2 · Cards: Floor Inspector, The Kicker"

@@ -505,7 +505,8 @@ function TS:RecognitionKind(name, p, prevSeen)
     local outings = r and r.outings or 0
     local battles = r and r.bg and r.bg.n or 0
     local myGuild = self:MyGuild()
-    local guildmate = myGuild and p.guild == myGuild
+    -- (0.45.20) the roster too: in raids the game often sends no guild for a member
+    local guildmate = (myGuild and p.guild == myGuild) or self:IsGuildmate(name)
     local praise, warn, serious = 0, 0, 0
     for v, n in pairs(p.votes or {}) do
         local t = TS.VOTE_INFO[v] and TS.VOTE_INFO[v].tier

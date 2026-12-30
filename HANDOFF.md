@@ -3,9 +3,21 @@
 Read this first in every new thread. Keep it short: overwrite it with each release (history lives in CHANGELOG.md,
 lasting rules in TavernScribe/DESIGN.md).
 
-## Current state (2026-12-22)
+## Current state (2026-12-30)
 
-**0.45.19 (branch cards-0.45.19, committed locally, not pushed, not tried in game):** raid healer and tank votes
+**0.45.20 (committed on main, not pushed or tagged, not tried in game):** pug-only join notices (UI/Recognition.lua
+QueueRecognition: roster wait 5 s, unknown-guild joins dropped until the roster loads, presence recheck; Players.lua
+TS:IsGuildmate roster + guild name), independent Onyxia Bring It Down (20 s boss) / Clean Sweep (60 s trash) gates
+(RoleCards.lua), and Wailing Caverns focused retellings for Nara, Nalpak, Shaw and Tyrande (RetellFocus.lua, hooked
+from Compose.lua). Offline: h/test_ts79-81 pass; full suite matches the 0.45.19 baseline.
+- In-game checks: guild raid stays silent and a real pug gets exactly one notice; /reload stays quiet; how long the
+  roster takes to load on Forever; Onyxia runs with an uncertain boss/trash split; retellings in the tale window.
+- Known limits: no signal that Naralex woke (Nalpak thanks them for Mutanus only); a pug sharing a guildmate's first
+  name is treated as a guildmate.
+
+## Previous state (2026-12-22)
+
+**0.45.19 (committed, not pushed, not tried in game):** raid healer and tank votes
 (Votes.lua TS.RAID_TANK, TS.RaidHealFloor), raid role tiers (Awards.lua RoleTier), Onyxia tiers for Clear the Floor
 and Arcane Invoices (ClassCards.lua RAID_TIERS.onyxia), a cap of 3 copies per title (TS.TALE_COPY_CAP), copy quote
 pools (RoleCards.lua TS.CARD_QUOTE_POOL), first-page role cards (TS.FirstPageRoles), Windfury ribbon and name
